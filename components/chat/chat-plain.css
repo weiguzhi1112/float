@@ -5,15 +5,14 @@
 :where(.chat-plain[data-scheme="dark"]) { color-scheme: dark; color: #f2f2f7; --c-header-bg: #111113; --c-page-body-bg: #111113; --c-card: #1f1f22; --c-card-border: #343438; --c-text-title: #f2f2f7; --c-text: #c4c4ca; --c-icon: #8e8e93; --c-input: #2c2c30; --c-input-border: #3a3a3f; --c-bubble-other: #262629; }
 /* 去掉内置的顶栏大头像、名字胶囊、「›」和引用描边框 */
 :where(.chat-plain) .chat-classic-avatar { display: none; }
-:where(.chat-plain) .chat-classic-name { margin: 0; padding: 0; border-radius: 0; background: none; color: inherit; }
+:where(.chat-plain) .chat-classic-name { margin: 0; padding: 0; border-radius: 0; background: none; color: inherit; font: inherit; }
 :where(.chat-plain) .chat-classic-name::after { content: none; }
 :where(.chat-plain) .chat-classic-reply { margin: 0 0 4px; padding: 0; border: 0; border-radius: 0; opacity: .65; }
 
-/* 输入栏回到原始布局：输入框独占一行，按钮在下面居中。
+/* 输入栏回到原版布局（外观用 styles/chat.css）：输入框独占一行，按钮在下面居中。
    选择器带上 .chat-input-bar，保证不被 chat-classic.css 里的同名类按加载顺序盖掉 */
-:where(.chat-plain) .chat-input-bar .chat-classic-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 32px; }
+:where(.chat-plain) .chat-input-bar .chat-classic-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; }
 :where(.chat-plain) .chat-input-bar :is(.chat-classic-box, .chat-classic-line) { display: contents; }
 :where(.chat-plain) .chat-input-bar input.chat-classic-subject { display: none; }
 :where(.chat-plain) .chat-input-bar .chat-input-textarea { flex: 0 0 100%; order: -1; min-width: 0; }
 :where(.chat-plain) .chat-input-bar .chat-input-actions { display: flex; align-items: center; }
-:where(.chat-plain) .chat-input-bar .chat-classic-plus { flex: none; display: grid; place-items: center; width: auto; height: auto; margin: 0; padding: 6px 0 0; border: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; color: var(--c-icon); }

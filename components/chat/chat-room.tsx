@@ -682,6 +682,8 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
     onToggleWechat: () => void;
     ios16?: boolean;
     x?: boolean;
+    /** 关闭内置美化：按原版输入栏渲染 */
+    plain?: boolean;
     pickup?: boolean;
     ios6?: boolean;
     onSendVoice: (text: string, audioDataUrl: string, seconds: number) => boolean;
@@ -723,6 +725,7 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
     onToggleWechat,
     ios16,
     x,
+    plain,
     pickup,
     ios6,
     onSendVoice,
@@ -915,7 +918,7 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
                 {wechat && !isGenerating && !inputLocked && inputText.trim() ? (
                     // preventDefault：点发送时输入框不失焦，手机键盘保持弹出（和微信一致）
                     <button type="button" className="wx-send" onPointerDown={e => e.preventDefault()} onClick={handleSubmit}>发送</button>
-                ) : (
+                ) : !plain && (
                     <button type="button" onClick={onTogglePlusMenu} className="chat-classic-plus" aria-label="功能面板" aria-expanded={showPlusMenu}>
                         {x ? <Plus size={24} strokeWidth={2} /> : wechat ? <svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><circle cx="15" cy="15" r="13" /><path d="M15 8.5v13M8.5 15h13" /></svg> : ios16 ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M13.500 4 6.500 16.500M10.500 4l7 12.500M3.500 16.500h10M17 16.500h3.500M4.800 19.800l.5-.9M18.800 19l.5.800" /></svg> : <Plus size={24} strokeWidth={1.7} />}
                     </button>
@@ -958,12 +961,28 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
                 disabled={inputLocked}
                 placeholder={inputLocked
                     ? (isSpectator ? "围观中，你不在这个群里" : `禁言中，剩余${Math.ceil(muteRemainingMs / 60000)}分钟`)
-                    : (theaterMode ? "写下番外指令..." : pickup ? "输入文字或发送语音" : ios6 || ios16 ? "iMessage" : x ? "Message" : wechat ? "可按住 转文字" : paperName !== undefined ? "TYPING" : "iMessage 信息")}
+                    : (theaterMode ? "写下番外指令..." : pickup ? "输入文字或发送语音" : ios6 || ios16 ? "iMessage" : x ? "Message" : plain ? undefined : wechat ? "可按住 转文字" : paperName !== undefined ? "TYPING" : "iMessage 信息")}
                 {...holdVoice.inputProps}
             />
             {holdVoice.overlay}
 
             <div className="chat-input-actions">
+                {plain && (
+                    <>
+                        <button type="button" onClick={onToggleOfflineMode} className="ui-bare-btn text-[var(--c-text)] chat-offline-toggle" aria-label="线下模式" title="线下模式">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0Z" /><circle cx="12" cy="10" r="3" /></svg>
+                        </button>
+                        <button type="button" onClick={onToggleEmojiPanel} disabled={inputLocked} style={inputLocked ? { opacity: 0.35 } : undefined} className="ui-bare-btn text-[var(--c-text)]" aria-label="表情" title="表情">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M8 14s1.5 2 4 2 4-2 4-2" /><line x1="9" y1="9" x2="9.01" y2="9" /><line x1="15" y1="9" x2="15.01" y2="9" /></svg>
+                        </button>
+                        <button type="button" onClick={onToggleStickerPanel} disabled={inputLocked} style={inputLocked ? { opacity: 0.35 } : undefined} className="ui-bare-btn text-[var(--c-text)]" aria-label="表情包" title="表情包">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z" /><polyline points="14 3 14 8 21 8" /><path d="M8 13h0" /><path d="M16 13h0" /><path d="M10 17c.5.3 1.2.5 2 .5s1.5-.2 2-.5" /></svg>
+                        </button>
+                        <button type="button" onClick={onTogglePlusMenu} disabled={inputLocked} style={inputLocked ? { opacity: 0.35 } : undefined} className="ui-bare-btn text-[var(--c-text)]" aria-label="功能面板" title="功能面板">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="16" /><line x1="8" y1="12" x2="16" y2="12" /></svg>
+                        </button>
+                    </>
+                )}
                 {pickup && (
                     <button type="button" className="ui-bare-btn pk-smile" aria-label="表情" disabled={inputLocked} onClick={onToggleEmojiPanel}><Smile size={22} strokeWidth={1.9} /></button>
                 )}
@@ -985,6 +1004,8 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
                         <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true">
                             <rect width="10" height="10" rx="2" />
                         </svg>
+                    ) : plain ? (
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13" /><polygon points="22 2 15 22 11 13 2 9 22 2" /></svg>
                     ) : (
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
                     )}
@@ -1009,10 +1030,10 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
                             onClosePanels();
                         }}
                     >
-                        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        {plain ? <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.582a.5.5 0 0 1 0 .963L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" /><path d="M20 3v4" /><path d="M22 5h-4" /></svg> : <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                             <path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.55L3.5 20.5l1.45-5.1A8.5 8.5 0 1 1 21 11.5z" />
                             <path d="M8.5 11.5h.01M12.5 11.5h.01M16.5 11.5h.01" strokeWidth="2.2" />
-                        </svg>
+                        </svg>}
                     </button>
                 )}
             </div>
@@ -5753,7 +5774,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                 <button type="button" aria-label="搜索聊天记录" onClick={() => setShowSettings(true)}><Search size={21} strokeWidth={1.9} /></button>
                                 <button type="button" aria-label="聊天信息" onClick={() => setShowSettings(true)}><Menu size={23} strokeWidth={1.9} /></button>
                             </span>
-                        ) : chatSkin === "wechat" ? <button className="page-back-btn" type="button" aria-label="聊天信息" onClick={() => setShowSettings(true)}><Ellipsis size={24} /></button> : !(session.isGroup && (session.isSpectator || (session.groupMutes?.[GROUP_SELF_KEY] && new Date(session.groupMutes[GROUP_SELF_KEY]).getTime() > Date.now()))) && (<>
+                        ) : chatSkin === "off" ? <button className="page-back-btn" type="button" aria-label="更多" onClick={() => setShowSettings(true)}><MoreHorizontal size={22} strokeWidth={1.5} /></button> : chatSkin === "wechat" ? <button className="page-back-btn" type="button" aria-label="聊天信息" onClick={() => setShowSettings(true)}><Ellipsis size={24} /></button> : !(session.isGroup && (session.isSpectator || (session.groupMutes?.[GROUP_SELF_KEY] && new Date(session.groupMutes[GROUP_SELF_KEY]).getTime() > Date.now()))) && (<>
                             {chatSkin === "x" && <button className="page-back-btn" type="button" aria-label="语音通话"
                                 onClick={() => { cancelFollowUp(session.id); setShowPlusMenu(false); setCallInitiator("user"); setShowVoiceCall(true); }}><Phone size={23} strokeWidth={1.8} /></button>}
                             <button className="page-back-btn" type="button" aria-label="视频通话"
@@ -6754,6 +6775,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 onVoiceToast={showChatToast}
                 onSendSticker={(name, url) => { setShowStickerPanel(false); sendRichMessage("sticker", { label: name, stickerUrl: url }); }}
                 x={chatSkin === "x"}
+                plain={chatSkin === "off"}
             />
             {chatSkin === "x" && (
                 <nav className="x-nav">
