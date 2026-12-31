@@ -21,16 +21,16 @@ export function loadBubbles(): Bubbles {
 export function bubbleRule(selector: string, b: Bubble): string {
     const px = (box: number[]) => box.map(n => `${n}px`).join(" ");
     const [t, r, bt, l] = b.slice.map(n => Math.round(n / b.scale * 10) / 10);
-    return `${selector}{background:transparent!important;border:0 solid transparent!important;border-radius:0!important;box-shadow:none!important;overflow:visible!important;box-sizing:border-box;`
-        + `border-image-source:url("${b.src}")!important;border-image-slice:${b.slice.join(" ")} fill!important;border-image-width:${px([t, r, bt, l])}!important;border-image-repeat:stretch!important;`
-        + `padding:${px(b.pad)}!important;min-width:${l + r}px;min-height:${t + bt}px;color:${b.color}!important;font-size:calc(${b.font}px*var(--app-text-scale,1))!important}`
-        + `${selector}::before,${selector}::after{display:none!important}`;
+    return `${selector}{background:transparent;border:0 solid transparent;border-radius:0;box-shadow:none;overflow:visible;box-sizing:border-box;`
+        + `border-image-source:url("${b.src}");border-image-slice:${b.slice.join(" ")} fill;border-image-width:${px([t, r, bt, l])};border-image-repeat:stretch;`
+        + `padding:${px(b.pad)};min-width:${l + r}px;min-height:${t + bt}px;color:${b.color};font-size:calc(${b.font}px*var(--app-text-scale,1))}`
+        + `${selector}::before,${selector}::after{display:none}`;
 }
 
 export function chatBubbleCSS(): string {
     const all = loadBubbles();
     return (["assistant", "user"] as const).map(side => all[side]
-        ? bubbleRule(`.chat-room-wrapper .chat-bubble-role-${side}:not(.chat-bubble-media)`, all[side]!) : "").join("");
+        ? bubbleRule(`${".chat-room-wrapper".repeat(8)} .chat-bubble-role-${side}:not(.chat-bubble-media)`, all[side]!) : "").join("");
 }
 
 // 读取点九图：上/左黑线是拉伸区，下/右黑线是文字区。没有黑线的图按三等分处理

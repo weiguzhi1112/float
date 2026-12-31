@@ -167,3 +167,60 @@ function findMatchingBrace(text: string, openPos: number): number {
   }
   return text.length - 1;
 }
+
+/**
+ * 让用户自定义 CSS 优先于所有内置 / 导入的美化：
+ * 给每个选择器追加一份带 :root:not(#_) 的副本（多一级 id 优先级），不用用户自己写 !important。
+ */
+export function boostCSS(raw: string): string {
+  let out = "";
+  let prelude = "";
+  const stack: boolean[] = []; // true = 这一层里面是普通规则，选择器需要提权
+  const tokens = raw.match(/\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\\n])*"?|'(?:\\[\s\S]|[^'\\\n])*'?|\\[\s\S]|[{};]|[^"'{};\/\\]+|\//g) || [];
+  for (const token of tokens) {
+    if (token.startsWith("/*")) continue;
+    if (token === "{") {
+      const head = prelude.trim();
+      const atTop = stack.length === 0 || stack[stack.length - 1];
+      if (head.startsWith("@")) {
+        out += prelude + "{";
+        stack.push(atTop && /^@(media|supports|layer|container)\b/i.test(head));
+      } else {
+        out += (atTop ? boostSelectorList(head) : prelude) + "{";
+        stack.push(false);
+      }
+      prelude = "";
+    } else if (token === "}" || token === ";") {
+      out += prelude + token;
+      prelude = "";
+      if (token === "}") stack.pop();
+    } else {
+      prelude += token;
+    }
+  }
+  return out + prelude;
+}
+
+function boostSelectorList(list: string): string {
+  const parts: string[] = [];
+  let depth = 0;
+  let quote = "";
+  let start = 0;
+  for (let i = 0; i < list.length; i++) {
+    const c = list[i];
+    if (c === "\\") i++;
+    else if (quote) { if (c === quote) quote = ""; }
+    else if (c === '"' || c === "'") quote = c;
+    else if (c === "(" || c === "[") depth++;
+    else if (c === ")" || c === "]") depth--;
+    else if (c === "," && depth === 0) { parts.push(list.slice(start, i)); start = i + 1; }
+  }
+  parts.push(list.slice(start));
+  return parts.map((part) => {
+    const sel = part.trim();
+    const root = /^(html|:root)(?![\w-])/i.exec(sel);
+    if (root) return `${root[0]}:not(#_)${sel.slice(root[0].length)}`;
+    // 保留原选择器：命中 <html> 自身的写法（如 *）不受影响
+    return `:root:not(#_) ${sel}, ${sel}`;
+  }).join(", ");
+}

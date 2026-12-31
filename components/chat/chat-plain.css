@@ -1,13 +1,17 @@
 /* 聊天室美化「关闭」：只保留能用的基础布局。
    一律用 :where() 压低优先级，导入的美化用普通选择器就能覆盖 */
-:where(.chat-plain) .cc-vmenu { position: absolute; left: 16px; bottom: calc(100% + 6px); z-index: 2; display: flex; flex-direction: column; width: 250px; max-height: 60vh; overflow-y: auto; padding: 10px 0; border-radius: 16px; background: var(--c-card, #fff); box-shadow: 0 12px 40px rgba(0,0,0,.12); }
-:where(.chat-plain) .cc-vmenu-item { display: flex; flex: 0 0 46px; flex-direction: row; justify-content: flex-start; align-items: center; gap: 13px; padding: 0 23px; }
+:where(.chat-plain) .cc-vmenu { position: absolute; left: 16px; bottom: calc(100% + 6px); z-index: 2; display: flex; flex-direction: column; width: 168px; max-height: min(45vh, 320px); overflow-y: auto; padding: 6px 0; border-radius: 12px; background: var(--c-card, #fff); box-shadow: 0 12px 40px rgba(0,0,0,.12); }
+:where(.chat-plain) .cc-vmenu-item { display: flex; flex: 0 0 34px; flex-direction: row; justify-content: flex-start; align-items: center; gap: 10px; padding: 0 14px; }
+:where(.chat-plain) .cc-vmenu-icon svg { width: 18px; height: 18px; }
+:where(.chat-plain) .cc-vmenu-icon .chat-plus-custom-app-icon { width: 18px; height: 18px; }
 :where(.chat-plain[data-scheme="dark"]) { color-scheme: dark; color: #f2f2f7; --c-header-bg: #111113; --c-page-body-bg: #111113; --c-card: #1f1f22; --c-card-border: #343438; --c-text-title: #f2f2f7; --c-text: #c4c4ca; --c-icon: #8e8e93; --c-input: #2c2c30; --c-input-border: #3a3a3f; --c-bubble-other: #262629; }
 /* 去掉内置的顶栏大头像、名字胶囊、「›」和引用描边框 */
 :where(.chat-plain) .chat-classic-avatar { display: none; }
 :where(.chat-plain) .chat-classic-name { margin: 0; padding: 0; border-radius: 0; background: none; color: inherit; font: inherit; }
 :where(.chat-plain) .chat-classic-name::after { content: none; }
-:where(.chat-plain) .chat-classic-reply { margin: 0 0 4px; padding: 0; border: 0; border-radius: 0; opacity: .65; }
+/* 引用只显示原版的气泡内引用块（顶上那行是内置美化用的），颜色跟随气泡文字 */
+:where(.chat-plain) .chat-classic-reply { display: none; }
+:where(.chat-plain .chat-quote-preview) { color: inherit; opacity: .75; border-left-color: currentColor; }
 
 /* 输入栏回到原版布局（外观用 styles/chat.css）：输入框独占一行，按钮在下面居中。
    选择器带上 .chat-input-bar，保证不被 chat-classic.css 里的同名类按加载顺序盖掉 */

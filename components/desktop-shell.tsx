@@ -1,5 +1,6 @@
 "use client";
 
+import { boostCSS } from "@/lib/css-scoper";
 import { getKeyboardAdjust, nativeResized, visibleHeight } from "@/lib/ui-scale";
 import { unshiftPage } from "@/lib/apk-back";
 import { saveKeyboardSnapshot } from "@/lib/screen-diag";
@@ -2136,7 +2137,7 @@ export function DesktopShell({ initialThemeProfile, initialThemeAssets }: Deskto
       node.id = id;
       node.setAttribute("data-source", "user-custom");
     }
-    const css = draftTheme.globalCustomCSS || "";
+    const css = boostCSS(draftTheme.globalCustomCSS || "");
     node.textContent = css;
     // Always re-append to ensure it's the LAST stylesheet in <head>
     document.head.appendChild(node);

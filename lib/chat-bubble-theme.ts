@@ -54,23 +54,23 @@ function buildTextCss(prefs: ChatPrefs, root: string) {
     for (const [role, color] of [["user", prefs.meTextColor], ["assistant", prefs.themTextColor]] as const) {
         if (!isHex(color)) continue;
         const bubble = `${root} .chat-msg-wrapper .chat-bubble-role-${role}:not(.chat-bubble-media)`;
-        css += `${bubble}{color:${color} !important}`;
-        css += `${bubble} .voice-msg-dur{color:inherit !important}`;
+        css += `${bubble}{color:${color}}`;
+        css += `${bubble} .voice-msg-dur{color:inherit}`;
         // iOS6 的语音声波图标是用底色画的，一起跟随字体色
-        css += `${root}.chat-ios6 .chat-msg-wrapper .chat-bubble-role-${role} .voice-msg-bubble::after,${root}.chat-ios6 .chat-msg-wrapper .chat-bubble-role-${role}.voice-msg-bubble::after{background:currentColor !important}`;
+        css += `${root}.chat-ios6 .chat-msg-wrapper .chat-bubble-role-${role} .voice-msg-bubble::after,${root}.chat-ios6 .chat-msg-wrapper .chat-bubble-role-${role}.voice-msg-bubble::after{background:currentColor}`;
     }
     const time = prefs.timeColor;
     if (isHex(time)) {
-        css += `${root} .page-body .chat-time-label{color:${time} !important}`;
+        css += `${root} .page-body .chat-time-label{color:${time}}`;
         // iOS6 时间两侧的虚线
-        css += `${root}.chat-ios6 .page-body .chat-time-label::before,${root}.chat-ios6 .page-body .chat-time-label::after{border-color:color-mix(in srgb,${time} 55%,transparent) !important}`;
+        css += `${root}.chat-ios6 .page-body .chat-time-label::before,${root}.chat-ios6 .page-body .chat-time-label::after{border-color:color-mix(in srgb,${time} 55%,transparent)}`;
     }
     return css;
 }
 
 /** 生成某个聊天室的气泡样式；没改过任何设置时返回空串 */
 export function buildBubbleCss(prefs: ChatPrefs, scope: string) {
-    return buildColorCss(prefs, scope) + buildTextCss(prefs, `${scope}.chat-classic`);
+    return buildColorCss(prefs, scope) + buildTextCss(prefs, `${scope}${".chat-classic".repeat(8)}`);
 }
 
 function buildColorCss(prefs: ChatPrefs, scope: string) {

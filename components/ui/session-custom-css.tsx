@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { extractCssImports, scopeSessionCSS } from "@/lib/css-scoper";
+import { boostCSS, extractCssImports, scopeSessionCSS } from "@/lib/css-scoper";
 
 /**
  * 会话自定义 CSS 注入器。
@@ -19,7 +19,7 @@ export function SessionCustomCSS({ css, scope }: { css: string; scope: string })
         const extracted = extractCssImports(css || "");
         return { imports: extracted.imports, body: extracted.css };
     }, [css]);
-    const scoped = useMemo(() => scopeSessionCSS(body, scope), [body, scope]);
+    const scoped = useMemo(() => boostCSS(scopeSessionCSS(body, scope)), [body, scope]);
 
     return (
         <>
