@@ -713,7 +713,7 @@ export function VideoCallScreen({ session, character, onEnd, onConnect, initiato
         return (
             <>
                 <CallMiniWindow
-                    image={bgImageResolved || character.avatar || ""}
+                    image={character.avatar || ""}
                     name={character.name}
                     label={`返回与${character.name}的视频通话`}
                     message={[...subtitles].reverse().find(entry => entry.role === "assistant")}
@@ -797,9 +797,9 @@ export function VideoCallScreen({ session, character, onEnd, onConnect, initiato
                             <span className="ts-60 text-[var(--c-icon)]">{userNameRef.current?.[0] || "?"}</span>
                         </div>
                     )
-                ) : character.avatar ? (
+                ) : bgImageResolved || character.avatar ? (
                     <img
-                        src={character.avatar}
+                        src={bgImageResolved || character.avatar}
                         alt={character.name}
                         className="w-full h-full object-cover transition-opacity duration-500 ease-in-out"
                         style={{

@@ -631,7 +631,7 @@ export function VoiceCallScreen({ session, character, onEnd, onConnect, initiato
         return (
             <>
                 <CallMiniWindow
-                    image={bgImageResolved || character.avatar || ""}
+                    image={character.avatar || ""}
                     name={character.name}
                     label={`返回与${character.name}的语音通话`}
                     message={[...subtitles].reverse().find(entry => entry.role === "assistant")}

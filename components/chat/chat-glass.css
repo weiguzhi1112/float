@@ -231,10 +231,10 @@
 .chat-classic.chat-glass .chat-classic-reply ~ [data-msg-id]:not(.chat-bubble-media) { max-width: 75%; }
 
 /* ── 墨白：黑白 iMessage（data-scheme 切换日夜） ── */
-.chat-classic.chat-glass.chat-mono { --cc-me:#111; --cc-them:#F2F2F2; --cc-them-text:#000; --cc-ink:#111; --cg-muted:#8E8E93; --cg-fade:255,255,255; --cg-line:rgba(110,110,118,.14); --cg-menu:rgba(249,249,251,.92);
-  --cg-glass:linear-gradient(#fff,#fff); --cg-edge:0 4px 16px rgba(0,0,0,.06); background-color:#fff; }
-.chat-classic.chat-glass.chat-mono[data-scheme="dark"] { --cc-me:#313135; --cc-them:#313135; --cc-them-text:#fff; --cc-ink:#fff; --cg-muted:#98989F; --cg-fade:0,0,0; --cg-line:rgba(255,255,255,.14); --cg-menu:rgba(42,42,46,.92);
-  --cg-glass:linear-gradient(#161618,#161618); --cg-edge:inset 0 1px 0 rgba(255,255,255,.08); background-color:#000; }
+.chat-classic.chat-glass.chat-mono { --cc-me:#111; --cc-them:#F2F2F2; --cc-them-text:#000; --cc-ink:#111; --cg-muted:#8E8E93; --cg-fade:255,255,255; --cg-menu:rgba(249,249,251,.92);
+  background-color:#fff; }
+.chat-classic.chat-glass.chat-mono[data-scheme="dark"] { --cc-me:#313135; --cc-them:#313135; --cc-them-text:#fff; --cc-ink:#fff; --cg-muted:#98989F; --cg-fade:0,0,0; --cg-menu:rgba(42,42,46,.92);
+  background-color:#000; }
 .chat-classic.chat-glass.chat-mono .chat-msg-wrapper .chat-bubble-role-user:not(.chat-bubble-media) { background:var(--cc-me); color:#fff; animation:none; }
 .chat-classic.chat-glass.chat-mono .chat-msg-wrapper .chat-bubble-role-assistant:not(.chat-bubble-media) { background:var(--cc-them); color:var(--cc-them-text); }
 .chat-classic.chat-glass.chat-mono .chat-msg-wrapper[data-tail] .chat-bubble-role-user:not(.chat-bubble-media)::after { background:var(--cc-me); }
@@ -286,3 +286,7 @@
 /* 人像图标在输入框内垂直居中 */
 .chat-classic.chat-glass.chat-mono .chat-classic-box .chat-input-actions { align-self:center; padding-bottom:0; margin-bottom:0; }
 .chat-classic.chat-glass.chat-mono .chat-classic-box .chat-input-actions .ui-bare-btn:not(.chat-classic-send) { margin-block:0; }
+
+/* 按钮与输入框沿用原生玻璃材质 */
+.chat-classic.chat-glass.chat-mono[data-scheme="light"] { --cg-glass:linear-gradient(180deg,rgba(255,255,255,.94),rgba(248,248,249,.86) 28%,rgba(252,252,253,.72) 60%,rgba(255,255,255,.92)); --cg-edge:inset 0 1px 1px rgba(255,255,255,.98), inset 1px 0 1px rgba(255,255,255,.65), inset -1px 0 1px rgba(125,125,135,.07), inset 0 -1px 2px rgba(255,255,255,.9), inset 0 5px 9px rgba(100,100,115,.045), 0 3px 9px rgba(0,0,0,.035); --cg-line:rgba(110,110,118,.32); }
+.chat-classic.chat-glass.chat-mono[data-scheme="dark"] { --cg-glass:linear-gradient(180deg,rgba(71,71,75,.88),rgba(43,43,47,.84) 30%,rgba(28,28,31,.72) 65%,rgba(49,49,53,.9)); --cg-edge:inset 0 1px 1px rgba(255,255,255,.24), inset 1px 0 1px rgba(255,255,255,.12), inset -1px 0 1px rgba(255,255,255,.08), inset 0 -1px 2px rgba(255,255,255,.17), inset 0 5px 9px rgba(0,0,0,.14), 0 3px 9px rgba(0,0,0,.26); --cg-line:rgba(255,255,255,.2); }
