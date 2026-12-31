@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useSyncExternalStore } from "react";
 import { ChevronLeft } from "lucide-react";
-import { loadChatSessions, loadChatContacts, ChatSession, createOrGetSession, createGroupSession, pushChatMessage, addChatContact, loadChatMessages, getLastVisibleSessionMessage, getChatMessagePreview } from "@/lib/chat-storage";
+import { loadChatSessions, saveChatSessions, loadChatContacts, ChatSession, createOrGetSession, createGroupSession, pushChatMessage, addChatContact, loadChatMessages, getLastVisibleSessionMessage, getChatMessagePreview } from "@/lib/chat-storage";
 import { loadCharacters } from "@/lib/character-storage";
 import { Character } from "@/lib/character-types";
 import { resolveUserIdentity, loadUserIdentities, saveUserIdentities } from "@/lib/settings-storage";
@@ -118,6 +118,8 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
     const [mergePrompt, setMergePrompt] = useState<DuplicateSessionGroup[] | null>(null);
     const [mergeSelected, setMergeSelected] = useState<Set<string>>(new Set());
     const [identity, setIdentity] = useState<UserIdentity | null>(null);
+    // 长按好友卡片：确认清空该会话的聊天界面自定义 CSS
+    const [cssTarget, setCssTarget] = useState<ChatSession | null>(null);
     const mascotSettings = useSyncExternalStore(subscribeMascotSettings, getMascotSettingsSnapshot, getMascotSettingsSnapshot);
     const mascotChat = useSyncExternalStore(subscribeMascotChat, getMascotChatSnapshot, getMascotChatSnapshot);
     const [mascotAvatarUrl, setMascotAvatarUrl] = useState(mascotSettings.avatarImage || DEFAULT_MASCOT_AVATAR);
@@ -171,6 +173,15 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
         dismissMergeSignatures(mergePrompt.filter(g => !mergeSelected.has(g.signature)).map(g => g.signature));
         setMergePrompt(null);
         setSessions(loadChatSessions());
+    };
+
+    const handleClearCss = () => {
+        if (!cssTarget) return;
+        const next = loadChatSessions().map(s => s.id === cssTarget.id ? { ...s, customCSS: "" } : s);
+        saveChatSessions(next);
+        window.dispatchEvent(new CustomEvent("chat-session-css-updated", { detail: { sessionId: cssTarget.id, css: "" } }));
+        setSessions([...loadChatSessions()]);
+        setCssTarget(null);
     };
 
     const handleMergeDismiss = () => {
@@ -314,7 +325,7 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                             })
                             .map(s => (
                                 <div key={s.id}>
-                                    <SessionItem session={s} onSelect={() => onSelectSession(s)} isPinned={!!s.isPinned} />
+                                    <SessionItem session={s} onSelect={() => onSelectSession(s)} onLongPress={() => setCssTarget(s)} isPinned={!!s.isPinned} />
                                 </div>
                             ));
                             if (!showMascot && regularItems.length === 0) {
@@ -586,6 +597,30 @@ export function ChatMessageList({ onCloseApp, activeSession, onSelectSession, on
                 />
             )}
 
+            {/* 长按卡片：清空聊天界面自定义 CSS */}
+            {cssTarget && (
+                <div className="modal-overlay" onClick={() => setCssTarget(null)}>
+                    <div className="modal-dialog" onClick={e => e.stopPropagation()}>
+                        <span className="modal-header-title">清空聊天界面自定义 CSS</span>
+                        <p className="ts-13 text-[var(--c-text)] opacity-80 mb-3">
+                            {cssTarget.customCSS?.trim()
+                                ? "将清空这个聊天的自定义 CSS，清空后无法撤销。聊天记录和其他设置不受影响。"
+                                : "这个聊天没有设置自定义 CSS。"}
+                        </p>
+                        <div className="flex gap-2 w-full">
+                            <button type="button" className="ui-btn ui-btn-ghost flex-1" onClick={() => setCssTarget(null)}>
+                                {cssTarget.customCSS?.trim() ? "取消" : "知道了"}
+                            </button>
+                            {cssTarget.customCSS?.trim() && (
+                                <button type="button" className="ui-btn ui-btn-primary flex-1" onClick={handleClearCss}>
+                                    清空
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* Merge Duplicate Sessions Modal */}
             {mergePrompt && (
                 <div className="modal-overlay" onClick={() => setMergePrompt(null)}>
@@ -756,7 +791,45 @@ function ContactPicker({ onClose, onSelect }: { onClose: () => void; onSelect: (
     );
 }
 
-function SessionItem({ session, onSelect, isPinned }: { session: ChatSession, onSelect: () => void, isPinned?: boolean }) {
+/** 长按（约 0.5 秒）触发；手指移动超过 10px 视为滚动。iOS 不发 contextmenu，所以自己计时 */
+function useLongPress(onLongPress: () => void) {
+    const timer = React.useRef<number | null>(null);
+    const start = React.useRef({ x: 0, y: 0 });
+    const fired = React.useRef(false);
+    const cancel = () => {
+        if (timer.current !== null) window.clearTimeout(timer.current);
+        timer.current = null;
+    };
+    useEffect(() => cancel, []);
+    const fire = () => {
+        cancel();
+        if (fired.current) return;
+        fired.current = true;
+        onLongPress();
+    };
+    return {
+        fired,
+        handlers: {
+            onPointerDown: (e: React.PointerEvent) => {
+                cancel();
+                fired.current = false;
+                if (e.button !== 0) return;
+                start.current = { x: e.clientX, y: e.clientY };
+                timer.current = window.setTimeout(fire, 500);
+            },
+            onPointerMove: (e: React.PointerEvent) => {
+                if (Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) > 10) cancel();
+            },
+            onPointerUp: cancel,
+            onPointerCancel: cancel,
+            onPointerLeave: cancel,
+            onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); fire(); },
+        },
+    };
+}
+
+function SessionItem({ session, onSelect, onLongPress, isPinned }: { session: ChatSession, onSelect: () => void, onLongPress: () => void, isPinned?: boolean }) {
+    const longPress = useLongPress(onLongPress);
     const chars = loadCharacters();
     const character = chars.find(c => c.id === session.contactId);
     const lastVisibleMessage = getLastVisibleSessionMessage(session.id);
@@ -784,7 +857,10 @@ function SessionItem({ session, onSelect, isPinned }: { session: ChatSession, on
     return (
         <div
             className={`minimal-list-item${isPinned ? ' chat-pinned' : ''}`}
-            onClick={onSelect}
+            // 长按松手后浏览器还会补一个 click，要拦掉，避免顺带进入聊天
+            onClick={() => { if (longPress.fired.current) { longPress.fired.current = false; return; } onSelect(); }}
+            {...longPress.handlers}
+            style={{ userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}
         >
             {isGroup ? (
                 <div className="minimal-avatar-wrapper grid grid-cols-2 grid-rows-2 gap-[1px] p-[2px] bg-[var(--c-card-border)] rounded-full overflow-hidden">
