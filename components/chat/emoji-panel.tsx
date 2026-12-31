@@ -1,5 +1,6 @@
 "use client";
 
+import { Bomb, Dices, Heart, PartyPopper, Sparkles } from "lucide-react";
 import { useState, useEffect } from "react";
 import { loadStickerPacksForCharacters, resolvePackStickerMap, type StickerPack } from "@/lib/custom-sticker-storage";
 import { BUILTIN_SCREEN_EFFECTS, loadBuiltinScreenEffectSettings } from "@/lib/chat-screen-effects";
@@ -107,7 +108,7 @@ export function EmojiPanel({ onSelect, onEffectSend }: EmojiPanelProps) {
                             className="emoji-effect-tile"
                             title={effect.name}
                         >
-                            <span className="emoji-effect-tile-icon">{effect.icon}</span>
+                            <span className="emoji-effect-tile-icon">{(() => { const Icon = { fireworks: Sparkles, hearts: Heart, confetti: PartyPopper, bomb: Bomb, dice: Dices }[effect.type]; return <Icon size="1em" />; })()}</span>
                             <span className="emoji-effect-tile-name">{effect.name}</span>
                         </button>
                     ))}

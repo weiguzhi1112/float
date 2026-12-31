@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { CallSttWarningDialog, hideCallSttWarningPermanently, isCallSttWarningHidden } from "./call-stt-warning-dialog";
 import { isAndroidBrowser } from "./voice-input-platform";
-import { Mic, Square } from "lucide-react";
+import { Mic, Square, Gift, Banknote, MapPin } from "lucide-react";
 import { getSttChoice, isCallRecordingSupported, listSttOptions, resolveCloudSttConfig, setSttChoice, startCallRecording, transcribeAudioBlob, type ActiveCallRecording } from "@/lib/stt-cloud";
 import { pickPhotos, type PickedPhoto } from "@/lib/chat-image-utils";
 
@@ -98,7 +98,7 @@ export function RedPacketModal({ mode, isGroup, onSend, onClose }: RedPacketModa
                     className="p-5 flex flex-col items-center gap-2"
                     style={{ background: color }}
                 >
-                    <div className="ts-28">{isRedPacket ? "🧧" : "💰"}</div>
+                    <div className="ts-28">{isRedPacket ? <Gift size="1em" /> : <Banknote size="1em" />}</div>
                     <div className="text-white ts-16 font-semibold">{title}</div>
                 </div>
                 <div className="p-5 flex flex-col gap-3.5">
@@ -186,7 +186,7 @@ export function LocationInputModal({ onSend, onClose }: LocationInputModalProps)
                     className="w-full h-[100px] rounded-xl flex items-center justify-center relative ui-map-gradient"
                 >
                     <div className="ui-map-grid" />
-                    <div className="text-4xl relative z-1">📍</div>
+                    <div className="text-4xl relative z-1"><MapPin size="1em" /></div>
                 </div>
                 <input
                     value={loc}

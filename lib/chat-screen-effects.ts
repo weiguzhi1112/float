@@ -8,8 +8,8 @@
 
 import { kvGet, kvSet } from "./kv-db";
 
-export type ChatScreenEffectType = "emoji_rain" | "confetti" | "fireworks" | "hearts" | "bomb" | "dice";
-export type BuiltinScreenEffectType = Exclude<ChatScreenEffectType, "emoji_rain">;
+export type ChatScreenEffectType = "emoji_rain" | "confetti" | "fireworks" | "hearts" | "bomb" | "dice" | "echo";
+export type BuiltinScreenEffectType = Exclude<ChatScreenEffectType, "emoji_rain" | "echo">;
 
 export type ChatScreenEffectRule = {
     id: string;
@@ -189,8 +189,12 @@ function keywordHit(text: string, keyword: string): boolean {
  *  只认整条消息恰好是特效图标本身（🎆💗🎊💣🎲），夹在句子里不触发 */
 export function matchChatScreenEffectRule(text: string): ChatScreenEffectMatch | null {
     if (!text) return null;
+    // 文字满屏：短消息以 💬 结尾；或自定义规则的表情填 💬（用触发词铺屏）
+    const tail = text.trim().match(/^([\s\S]{1,30}?)\s*💬$/);
+    if (tail) return { effect: "echo", emojis: tail[1] };
     for (const rule of loadChatScreenEffectRules()) {
         if (rule.enabled && keywordHit(text, rule.keyword)) {
+            if (rule.emojis === "💬") return { effect: "echo", emojis: rule.keyword.split(/[,，、\s]+/).find(k => k && text.includes(k)) || text.trim().slice(0, 30) };
             return { effect: "emoji_rain", emojis: rule.emojis };
         }
     }

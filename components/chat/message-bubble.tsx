@@ -28,7 +28,7 @@ import remarkGfm from "remark-gfm";
 import remarkCjkFriendly from "remark-cjk-friendly";
 import remarkBreaks from "remark-breaks";
 import { createPortal } from "react-dom";
-import { Blocks, Maximize2, ReceiptText } from "lucide-react";
+import { Blocks, Maximize2, ReceiptText, Gift, Banknote, MapPin } from "lucide-react";
 import { retryChatGeneratedImage } from "@/lib/generated-image-retry";
 import { hasCharacterReferenceImage } from "@/lib/image-generation-service";
 import { GeneratedImageErrorDialog } from "./generated-image-error-dialog";
@@ -686,7 +686,7 @@ function RedPacketBubble({ msg, charName, userName, groupSize, onShowDetail }: {
             onClick={() => onShowDetail?.(msg)}
         >
             <div className={`chat-red-packet-body p-4 flex items-center gap-3 min-h-[70px] ${bgClass}`}>
-                <div className="ts-32 shrink-0">🧧</div>
+                <div className="ts-32 shrink-0"><Gift size="1em" /></div>
                 <div className="flex-1 min-w-0">
                     <div className="text-white ts-15 font-medium">
                         {d?.label || "恭喜发财，大吉大利"}
@@ -744,7 +744,7 @@ function TransferBubble({ msg, charName, userName, onShowDetail }: {
                 <small>微信转账</small>
             </div>
             <div className={`chat-transfer-body p-4 flex items-center gap-3 ${bgClass}`}>
-                <div className="ts-28 shrink-0">💰</div>
+                <div className="ts-28 shrink-0"><Banknote size="1em" /></div>
                 <div className="flex-1">
                     <div className="text-white ts-24 font-bold">¥{d?.amount?.toFixed(2)}</div>
                     <div className="ts-13 mt-0.5 ui-text-white-85">{d?.label || "转账"}</div>
@@ -1477,7 +1477,7 @@ function LocationBubble({ msg }: { msg: ChatMessage }) {
                 <div className="chat-location-map w-full h-[100px] flex items-center justify-center relative ui-map-gradient">
                     {/* Grid pattern for map feel */}
                     <div className="absolute inset-0 opacity-15 ui-map-grid" />
-                    <div className="ts-36 relative z-[1]">📍</div>
+                    <div className="ts-36 relative z-[1]"><MapPin size="1em" /></div>
                 </div>
                 <div className="chat-location-label px-3 py-2.5 bg-[var(--c-input)] flex items-center gap-2">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--c-success)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -1833,7 +1833,7 @@ export function MediaDetailModal({ msg, userName, groupSize, onAccept, onClose }
             <div className="media-modal" onClick={(e) => e.stopPropagation()}>
                 {/* Header with gradient */}
                 <div className={`media-modal-header ${gradientClass}`}>
-                    <div className="media-modal-emoji">{isRedPacket ? "🧧" : isTransfer ? "💰" : "🧾"}</div>
+                    <div className="media-modal-emoji">{isRedPacket ? <Gift size="1em" /> : isTransfer ? <Banknote size="1em" /> : <ReceiptText size="1em" />}</div>
                     <div className="media-modal-amount">¥{modalAmountText}</div>
                     <div className="media-modal-label">
                         {isRedPacket ? (d?.label || "恭喜发财，大吉大利") : isTransfer ? (d?.label || "转账") : "代付请求"}

@@ -1448,7 +1448,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 continue;
             }
             if (fired) continue;
-            setActiveScreenEffect({ runId: msg.id, ...hit });
+            setActiveScreenEffect({ runId: msg.id, ...hit, mine: msg.role === "user" });
             fired = true;
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -5728,7 +5728,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     } : undefined;
 
     return (
-        <div ref={wrapperRef} data-scheme={chatScheme} className={`session-${session.id} chat-room-wrapper ${chatSkin === "off" ? "chat-plain" : "chat-classic"} ${chatSkin === "glass" ? "chat-glass" : chatSkin === "wechat" ? "chat-wechat" : chatSkin === "paper" ? "chat-paper" : chatSkin === "ios16" ? "chat-ios16" : pickup ? "chat-pickup" : ios6 ? "chat-ios6" : chatSkin === "x" ? "chat-x" : ""} ${session.isGroup ? "chat-classic-group" : ""} page-shell inset-0 flex flex-col z-20`} style={pickup ? { ...chatRoomBackgroundStyle, "--pk-name": JSON.stringify(session.alias || character?.name || "对方") } as React.CSSProperties : chatRoomBackgroundStyle} onTouchStart={handleSwipeStart} onTouchMove={handleSwipeMove} onTouchEnd={() => handleSwipeEnd(projectedMessages.find(m => m.id === swipeRef.current?.id))} onTouchCancel={() => handleSwipeEnd(undefined)} {...(bubbleCSS && chatSkin !== "off" ? { "data-bubble-custom": "" } : {})} {...(ios6 && bubbleCSS && !bubbleCSS.includes("--cc-me:#7dabe8;") ? { "data-i6-tint": "" } : {})} {...(bgLoading ? { "data-loading": "" } : {})} {...(bgImageResolved ? { "data-has-bg-image": "" } : {})} {...(showSettings ? { "data-settings-open": "" } : {})}>
+        <div ref={wrapperRef} data-scheme={chatScheme} className={`session-${session.id} chat-room-wrapper ${chatSkin === "off" ? "chat-plain" : "chat-classic"} ${chatSkin === "glass" ? "chat-glass" : chatSkin === "mono" ? "chat-glass chat-mono" : chatSkin === "wechat" ? "chat-wechat" : chatSkin === "paper" ? "chat-paper" : chatSkin === "ios16" ? "chat-ios16" : pickup ? "chat-pickup" : ios6 ? "chat-ios6" : chatSkin === "x" ? "chat-x" : ""} ${session.isGroup ? "chat-classic-group" : ""} page-shell inset-0 flex flex-col z-20`} style={pickup ? { ...chatRoomBackgroundStyle, "--pk-name": JSON.stringify(session.alias || character?.name || "对方") } as React.CSSProperties : chatRoomBackgroundStyle} onTouchStart={handleSwipeStart} onTouchMove={handleSwipeMove} onTouchEnd={() => handleSwipeEnd(projectedMessages.find(m => m.id === swipeRef.current?.id))} onTouchCancel={() => handleSwipeEnd(undefined)} {...(bubbleCSS && chatSkin !== "off" ? { "data-bubble-custom": "" } : {})} {...(ios6 && bubbleCSS && !bubbleCSS.includes("--cc-me:#7dabe8;") ? { "data-i6-tint": "" } : {})} {...(bgLoading ? { "data-loading": "" } : {})} {...(bgImageResolved ? { "data-has-bg-image": "" } : {})} {...(showSettings ? { "data-settings-open": "" } : {})}>
             {/* 气泡预设与颜色；放在自定义 CSS 之前，让自定义 CSS 仍可覆盖 */}
             {bubbleCSS && chatSkin !== "off" && <style dangerouslySetInnerHTML={{ __html: bubbleCSS }} />}
             {/* 美化室导入的点九气泡 */}
@@ -5746,7 +5746,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 <div className="page-header-content">
                     <button className="page-back-btn" type="button" onClick={onBack} aria-label="返回">
                         <ChevronLeft size={24} strokeWidth={1.5} />
-                        {(chatSkin === "ios16" || pickup) && (() => {
+                        {(chatSkin === "ios16" || chatSkin === "mono" || pickup) && (() => {
                             const unread = loadChatSessions().reduce((n, s) => n + (s.id === session.id ? 0 : s.unreadCount || 0), 0);
                             return unread > 0 ? <em className="i16-unread">{unread}</em> : null;
                         })()}

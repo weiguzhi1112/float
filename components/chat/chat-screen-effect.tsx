@@ -8,6 +8,8 @@ import type { ChatScreenEffectType } from "@/lib/chat-screen-effects";
 import { FireworksCanvas, FIREWORKS_DURATION_MS } from "./chat-screen-fireworks";
 
 export type ActiveScreenEffect = {
+    /** 文字满屏：是否我方消息（决定气泡颜色） */
+    mine?: boolean;
     /** 每次触发唯一，作为 key 强制重建粒子 */
     runId: string;
     effect: ChatScreenEffectType;
@@ -17,6 +19,7 @@ export type ActiveScreenEffect = {
 };
 
 const EFFECT_DURATION_MS: Record<ChatScreenEffectType, number> = {
+    echo: 4600,
     emoji_rain: 4200,
     confetti: 4200,
     fireworks: FIREWORKS_DURATION_MS,
@@ -165,6 +168,27 @@ export function ChatScreenEffectOverlay({ active, onDone }: {
     }, [active?.runId]);
 
     if (!active || !particles) return null;
+
+    if (active.effect === "echo") {
+        return (
+            <div key={active.runId} className="chat-screen-fx chat-echo" aria-hidden="true">
+                {Array.from({ length: 60 }, (_, i) => {
+                    // 固定的伪随机分布，重渲染时位置不跳动
+                    const r = (k: number) => { const v = Math.sin((i + 1) * k) * 43758.5453; return v - Math.floor(v); };
+                    const big = r(3.7);
+                    return (
+                        <span key={i} data-mine={active.mine ? "" : undefined} style={{
+                            left: `${r(12.9) * 96 - 10}%`,
+                            top: `${r(78.2) * 98 - 3}%`,
+                            fontSize: 6 + big * big * 22,
+                            zIndex: Math.round(big * 10),
+                            animationDelay: `${r(39.4) * 1.6}s`,
+                        }}>{active.emojis}</span>
+                    );
+                })}
+            </div>
+        );
+    }
 
     return (
         <div key={active.runId} className="chat-screen-fx" aria-hidden="true" {...(particles.bombSparks ? { "data-shake": "" } : {})}>
