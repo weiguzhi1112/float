@@ -7,9 +7,10 @@ import { downloadFile } from "@/lib/download-utils";
 import { loadCharacters } from "@/lib/character-storage";
 import { loadDiaryEntries } from "@/lib/diary-entry-storage";
 import { ask } from "@/lib/time-capsule";
+import { icityHonor } from "@/lib/icity-honor";
 
 type Post = { id: string; text: string; at: number; liked?: boolean; sealed?: boolean; comments: string[]; who?: string; title?: string; place?: string; photo?: string; secret?: boolean };
-type View = "feed" | "me" | "write" | "detail" | "sealed" | "replies" | "calendar" | "months" | "world" | "profile";
+type View = "feed" | "me" | "write" | "detail" | "sealed" | "replies" | "calendar" | "months" | "world" | "profile" | "honor";
 
 const KEY = "icity-posts-v1";
 const MARKS = "icity-marks-v1"; // 角色日记上的喜欢和评论
@@ -108,6 +109,9 @@ export function ICityApp({ onBack }: { onBack: () => void }) {
     const profile = (id: string) => { setCharId(id); setError(""); setView("profile"); };
     const open = (id: string) => { setOpenId(id); setComment(""); setConfirm(false); setView("detail"); };
     const live = mine.filter(p => !p.sealed);
+    const honor = icityHonor(mine, characters.map(c => c.name));
+    const [title, setTitle] = useState(() => kvGet("icity-title") || "");
+    const worn = honor.titles.find(t => t.done && t.name === title)?.name;
     const current = [...mine, ...theirs].find(p => p.id === openId);
 
     const card = (p: Post) => (
@@ -127,7 +131,7 @@ export function ICityApp({ onBack }: { onBack: () => void }) {
         </article>
     );
     const list = (items: Post[], empty: string) => items.length ? items.map(card) : <p className="icy-empty">{empty}</p>;
-    const titles: Record<View, string> = { feed: "我的日记", me: "", write: "写日记", detail: "日记", sealed: "封存的日记", replies: "我的回复", calendar: "我的日历", months: "月度记录", world: "世界", profile: byId.get(charId)?.name ?? "" };
+    const titles: Record<View, string> = { feed: "我的日记", me: "", write: "写日记", detail: "日记", sealed: "封存的日记", replies: "我的回复", calendar: "我的日历", months: "月度记录", world: "世界", profile: byId.get(charId)?.name ?? "", honor: "称号与勋章" };
     const root = view === "feed" || view === "me" || view === "world";
     const sub = !root;
 
@@ -174,6 +178,9 @@ export function ICityApp({ onBack }: { onBack: () => void }) {
                             <button type="button" onClick={() => void saveImage(current)}><Share size={20} />存为图片</button>
                             <button type="button" aria-label="更多" onClick={() => setConfirm(!confirm)}><MoreHorizontal size={22} /></button>
                         </nav>
+                        {confirm && current.who && posts.some(p => p.id === current.id) && <nav>
+                            <button type="button" onClick={() => { save(load().filter(p => p.id !== current.id)); setView("world"); }}>删除这条动态</button>
+                        </nav>}
                         {confirm && !current.who && <nav>
                             <button type="button" onClick={() => patch(current.id, x => ({ sealed: !x.sealed }))}>{current.sealed ? "取消封存" : "封存"}</button>
                             <button type="button" onClick={() => { save(load().filter(p => p.id !== current.id)); setView("feed"); }}>删除这篇</button>
@@ -185,7 +192,9 @@ export function ICityApp({ onBack }: { onBack: () => void }) {
                         ))}
                     </div>}
                     {error && <p role="alert" className="icy-empty">{error}</p>}
-                    {current.comments.map((c, i) => <p key={i} className="icy-comment">{c}</p>)}
+                    {current.comments.map((c, i) => <p key={i} className="icy-comment"><span>{c}</span>
+                        <button type="button" aria-label="删除评论" onClick={() => { if (window.confirm("删除这条评论？")) patch(current.id, x => ({ comments: x.comments.filter((_, n) => n !== i) })); }}><X size={14} /></button>
+                    </p>)}
                     <div className="icy-reply">
                         <input value={comment} onChange={e => setComment(e.target.value)} placeholder={note ? "写张小纸条" : "我要评论"} />
                         <button type="button" className="icy-send" disabled={!comment.trim()} onClick={() => { patch(current.id, x => ({ comments: [...x.comments, `${note ? "小纸条" : "我"}：${comment.trim()}`] })); setComment(""); }}><Send size={18} />发送</button>
@@ -200,6 +209,15 @@ export function ICityApp({ onBack }: { onBack: () => void }) {
                         <button type="button" className="icy-send" disabled={!!busy} onClick={() => void run("post", charId, "在手机日记社区发一条此刻的动态，60字以内，只输出正文。", text => save([{ id: String(Date.now()), who: charId, text, at: Date.now(), comments: [] }, ...load()]))}>{busy === "post" ? "正在写" : "请 TA 写一条"}</button></div>
                     {error && <p role="alert" className="icy-empty">{error}</p>}
                     {list(theirs.filter(p => p.who === charId), "还没有动态")}
+                </>}
+                {view === "honor" && <>
+                    <div className="icy-row"><span>市民等级 Lv.{honor.level}</span><small>再写 {honor.toNext} 篇升级</small></div>
+                    <div className="icy-row"><span>关注者：{honor.followers.join("、") || "回复过你的角色会出现在这里"}</span></div>
+                    <h2>称号（点一下佩戴）</h2>
+                    {honor.titles.map(t => <button type="button" key={t.name} className="icy-row" disabled={!t.done} aria-pressed={worn === t.name}
+                        onClick={() => { kvSet("icity-title", t.name); setTitle(t.name); }}><span>{t.name}</span><small>{worn === t.name ? "佩戴中" : t.done ? "可佩戴" : "未解锁"}</small></button>)}
+                    <h2>勋章</h2>
+                    {honor.medals.map(m => <div key={m.name} className="icy-row"><span><b>{m.name}</b><br /><small>{m.how}</small></span><small>{m.done ? "已获得" : `${m.have}/${m.need}`}</small></div>)}
                 </>}
                 {view === "sealed" && list(mine.filter(p => p.sealed), "没有封存的日记")}
                 {view === "replies" && list(mine.filter(p => p.comments.length), "还没有回复过")}
@@ -217,14 +235,17 @@ export function ICityApp({ onBack }: { onBack: () => void }) {
                     <div className="icy-sheet">
                         <label className="icy-avatar">{face()}<input type="file" accept="image/*" hidden onChange={e => { const f = e.target.files?.[0]; if (f) shrink(f, url => { kvSet("icity-avatar", url); setMe(url); }); }} /></label>
                         <label className="icy-name">@<input id="icy-name" value={name} size={Math.max(4, name.length)} aria-label="我的名字" onChange={e => { setName(e.target.value); kvSet("icity-name", e.target.value); }} /></label>
-                        <p className="icy-pills"><span>+ 我的市民称号</span><span>+ 勋章</span></p>
+                        <p className="icy-pills">
+                            <button type="button" onClick={() => setView("honor")}>{worn ?? "+ 我的市民称号"}</button>
+                            <button type="button" onClick={() => setView("honor")}>勋章 {honor.medals.filter(m => m.done).length}/{honor.medals.length}</button>
+                        </p>
                         <p className="icy-btns">
                             <label htmlFor="icy-name"><Pencil size={20} />修改资料</label>
                             <button type="button" onClick={() => setView("replies")}><MessageSquareText size={20} />私信</button>
-                            <span><Crown size={22} fill="#f5b52e" color="#e0463a" />升级</span>
+                            <button type="button" onClick={() => setView("honor")}><Crown size={22} fill="#f5b52e" color="#e0463a" />Lv.{honor.level}</button>
                             <label htmlFor="icy-name" aria-label="设置"><Settings size={20} /></label>
                         </p>
-                        <p className="icy-stats"><span><b>0</b>关注者</span><span><b>{characters.length}</b>朋友</span><span><b>{mine.length}</b>日记</span><span><b>{mine.filter(p => p.liked).length}</b>被喜欢</span></p>
+                        <p className="icy-stats"><span><b>{honor.followers.length}</b>关注者</span><span><b>{characters.length}</b>朋友</span><span><b>{mine.length}</b>日记</span><span><b>{mine.filter(p => p.liked).length}</b>被喜欢</span></p>
                         {live[0] && card(live[0])}
                         <button type="button" className="icy-more" onClick={() => setView("feed")}>更多日记 <small>{live.length}</small><ChevronRight size={18} /></button>
                         <button type="button" className="icy-row" onClick={() => { const next = auto === 0 ? 6 : auto === 6 ? 1 : 0; kvSet("icity-auto-hours", String(next)); setAuto(next); }}>

@@ -4080,13 +4080,14 @@
 .icy-detail nav button { flex:1; display:flex; justify-content:center; align-items:center; gap:6px; } .icy-detail nav button + button { border-left:1px solid #8882; }
 .icy-detail { padding-bottom:60px; } .icy-reply { position:absolute; left:0; right:0; bottom:0; display:flex; gap:8px; padding:8px 8px calc(env(safe-area-inset-bottom,0px) + 24px); background:var(--bg); box-shadow:0 -1px 3px #0001; }
 .icy-reply input { flex:1; min-width:0; padding:0 8px; background:var(--card); }
-.icy-comment { background:var(--card); padding:10px 20px; margin-bottom:2px; }
+.icy-comment { display:flex; align-items:center; gap:10px; background:var(--card); padding:10px 20px; margin-bottom:2px; } .icy-comment span { flex:1; min-width:0; overflow-wrap:anywhere; } .icy .icy-comment button { color:var(--mute); padding:6px; }
+.icy button.icy-row:disabled { opacity:.5; }
 .icy-main:has(.icy-me) { padding:0; }
 .icy-hero { display:flex; justify-content:space-between; align-items:flex-start; height:260px; padding:max(var(--page-header-safe-top,48px), calc(env(safe-area-inset-top,0px) + 20px)) 22px 0; background:#000; color:#fff; } .icy-hero span { display:flex; gap:22px; }
 .icy-sheet { position:relative; margin-top:-8px; padding:84px 7px 12px; background:var(--bg); border-radius:10px 10px 0 0; text-align:center; }
 .icy-avatar { position:absolute; left:calc(50% - 104px/2); top:-68px; } .icy .icy-avatar :is(img,i) { display:block; width:104px; height:104px; border-radius:50%; object-fit:cover; border:2px solid #fff; }
 .icy-name { color:var(--mute); } .icy-name input { color:var(--mute); }
-.icy-pills { display:flex; justify-content:center; gap:6px; margin:4px 0 14px; color:var(--bar); font-size:13px; } .icy-pills span { border:1px solid var(--mute); border-radius:12px; padding:1px 10px; }
+.icy-pills { display:flex; justify-content:center; gap:6px; margin:4px 0 14px; color:var(--bar); font-size:13px; } .icy .icy-pills button { border:1px solid var(--mute); border-radius:12px; padding:1px 10px; }
 .icy-btns { display:flex; justify-content:center; gap:7px; padding-bottom:18px; border-bottom:1px solid #8882; color:var(--bar); font-size:15px; font-weight:600; }
 .icy .icy-btns > * { display:flex; align-items:center; gap:7px; height:44px; padding:0 12px; border-radius:7px; background:var(--card); box-shadow:0 1px 5px #0001; }
 .icy-stats { display:flex; justify-content:center; gap:18px; padding:14px 0; color:var(--mute); font-size:14px; } .icy-stats b { color:#4a88c7; font-size:21px; margin-right:6px; }
@@ -4102,3 +4103,19 @@
 .icy-person { display:flex; flex-direction:column; align-items:center; gap:10px; padding:16px 0 24px; } .icy .icy-person :is(img,i) { width:92px; height:92px; }
 .icy-ask { display:flex; flex-wrap:wrap; gap:8px; padding:4px 0 10px; } .icy .icy-ask button { display:flex; align-items:center; gap:6px; padding:3px 12px 3px 3px; border-radius:20px; background:var(--card); font-size:12px; } .icy .icy-ask :is(img,i) { width:24px; height:24px; }
 .icy-empty { text-align:center; color:var(--mute); padding:40px 0; } .icy-main h2 { font-size:13px; color:var(--bar); padding:6px; }
+
+/* 写信页：邮件式顶栏 */
+.diary-app.mail-new { color:#222; }
+.mail-new button { border:0; background:none; padding:6px 0; color:#8a8a8a; font-size:16px; }
+.mail-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:max(var(--page-header-safe-top,48px), calc(env(safe-area-inset-top,0px) + 14px)) 22px 8px; }
+.mail-bar h1 { margin:0; font-size:18px; font-weight:700; }
+.mail-new main { flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:4px; padding:0 22px calc(env(safe-area-inset-bottom,0px) + 28px); }
+.mail-row { display:flex; flex:none; align-items:center; gap:10px; min-height:52px; border-bottom:1px solid #0000000f; }
+.mail-row > span { color:#8a8a8a; } .mail-row > b { flex:1; font-weight:400; }
+.mail-row input { flex:1; min-width:0; border:0; outline:0; background:transparent; font:inherit; color:inherit; }
+.mail-row button { display:flex; align-items:center; gap:4px; } .mail-new button[aria-pressed="true"] { color:#222; }
+.mail-new .env-chips button { padding:4px 12px; border:1px solid #cfc3ae; font-size:13px; } .mail-new .env-chips button[aria-pressed="true"] { background:#3d3440; color:#fff; }
+.mail-panel { display:grid; flex:none; gap:8px; padding:10px 0; }
+.mail-new textarea { flex:1 0 240px; border:0; outline:0; resize:none; background:transparent; padding:14px 0; font:inherit; line-height:1.9; color:inherit; }
+.mail-new .mail-send { flex:none; align-self:flex-end; padding:10px 22px; background:#222; color:#fff; } .mail-new button:disabled { opacity:.4; }
+.mail-pick { display:flex; align-items:center; gap:12px; } .mail-pick span { flex:1; min-width:0; overflow-wrap:anywhere; }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
+import { useCallWakeLock } from "@/lib/use-call-wake-lock";
 import { useCallErrorDelete } from "./use-call-error-delete";
 import { ChatSession, ChatMessage, loadChatMessages, pushChatMessage, getLatestCharacterStateValues } from "@/lib/chat-storage";
 import { getStatusRegionConfig, isCustomStatusRegionActive } from "@/lib/chat-status-region";
@@ -84,6 +85,7 @@ export function VideoCallScreen({ session, character, onEnd, onConnect, initiato
     const androidTextInputOnly = androidTextInputOnlyRef.current;
     const playCallAudio = iosDevice ? playAudioBlob : playAudioBlobViaMediaElement;
     const keyboardOffsetStyle = useCallKeyboardOffsetStyle();
+    useCallWakeLock();
     const [callState, setCallState] = useState<CallState>("CONNECTING");
     const hasConnectedRef = useRef(false);
     const [callDuration, setCallDuration] = useState(0);
@@ -799,7 +801,7 @@ export function VideoCallScreen({ session, character, onEnd, onConnect, initiato
                     )
                 ) : bgImageResolved || character.avatar ? (
                     <img
-                        src={bgImageResolved || character.avatar}
+                        src={bgImageResolved || character.avatar || undefined}
                         alt={character.name}
                         className="w-full h-full object-cover transition-opacity duration-500 ease-in-out"
                         style={{

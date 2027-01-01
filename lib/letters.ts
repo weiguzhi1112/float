@@ -2,9 +2,12 @@
 import { kvGet, kvSet } from "./kv-db";
 import { ask } from "./time-capsule";
 import { forget, isRemembered, remember } from "./keepsake-items";
+import { sendBrowserNotification } from "./browser-notification";
 
 export type Letter = {
   id: string; characterId: string; from: "user" | "char"; title: string; text: string; createdAt: number;
+  /** 回信到了发系统通知 */
+  notify?: boolean;
   images?: string[]; replyTo?: string; star?: boolean; box?: string; archived?: boolean; unread?: boolean; error?: string;
 };
 
@@ -46,13 +49,14 @@ export async function answerLetter(id: string) {
       `我们在通信。之前的几封：\n${history || "（还没有）"}\n\n我刚寄给你的信${letter.title && `《${letter.title}》`}：\n${letter.text}\n\n${letter.images?.length ? `（信里夹了 ${letter.images.length} 张照片。你看不到画面内容，可以提到收到了照片，但不要编造画面。）\n` : ""}请以你的身份回一封信。只输出信的正文。`);
     if (!loadLetters().some(l => l.id === id)) return; // 生成期间被删掉了
     save([...loadLetters(), { id: crypto.randomUUID(), characterId: letter.characterId, from: "char", box: loadLetters().find(l => l.id === id)?.box, title: letter.title && `回：${letter.title.replace(/^回：/, "")}`, text, createdAt: Date.now(), replyTo: id, unread: true }]);
+    if (letter.notify) sendBrowserNotification("回信到了", { body: letter.title ? `《${letter.title}》有回信` : "有一封新回信" });
   } catch (e) {
     patchLetter(id, { error: e instanceof Error ? e.message : "回信失败" });
   } finally { running.delete(id); }
 }
 
-export function sendLetter(characterId: string, title: string, text: string, images: string[] = []) {
+export function sendLetter(characterId: string, title: string, text: string, images: string[] = [], options: { box?: string; notify?: boolean } = {}) {
   const id = crypto.randomUUID();
-  save([...loadLetters(), { id, characterId, from: "user", title, text, images, createdAt: Date.now() }]);
+  save([...loadLetters(), { id, characterId, from: "user", title, text, images, createdAt: Date.now(), ...options }]);
   void answerLetter(id);
 }
