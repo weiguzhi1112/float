@@ -198,6 +198,7 @@ type ChatSettingsPanelProps = {
     session: ChatSession;
     onClose: () => void;
     onJumpToMessage?: (messageId: string) => void;
+    onMemoir?: () => void;
     onDeleteFriend?: () => void;
     onSessionDeleted?: () => void;
     onToolHistoryCleared?: () => void;
@@ -297,6 +298,7 @@ function ChatInfoIcon({ icon: Icon, color }: { icon: LucideIcon; color: string }
 
 export function ChatSettingsPanel({
     session,
+    onMemoir,
     onClose,
     onJumpToMessage,
     onDeleteFriend,
@@ -1095,10 +1097,18 @@ export function ChatSettingsPanel({
                             <Toggle checked={isPinned} onChange={c => { setIsPinned(c); updateSession({ isPinned: c }); }} />
                         </div>
                     </div>
+                    {onMemoir && (
+                        <button className="menu-item" onClick={onMemoir}>
+                            <ChatInfoIcon icon={Search} color={BINDING_ACCENTS.api} />
+                            <div className="menu-label-group"><span className="menu-label">回忆录（逐条回放录屏）</span></div>
+                            <div className="menu-right"><ChevronRight size={16} /></div>
+                        </button>
+                    )}
                     <button className="menu-item" onClick={openSearchPanel}>
                         <ChatInfoIcon icon={Search} color={BINDING_ACCENTS.api} />
                         <div className="menu-label-group"><span className="menu-label">查找聊天记录</span></div>
-                        <div className="menu-right"><ChevronRight size={16} /></div>
+                        <div className="menu-right">
+                            <span className="text-[calc(13px*var(--app-text-scale,1))] opacity-60">共 {loadChatMessages(session.id).filter(isSearchVisibleMessage).length} 条</span><ChevronRight size={16} /></div>
                     </button>
                         <div className="menu-item">
                             <ChatInfoIcon icon={Code} color={BINDING_ACCENTS.preset} />

@@ -1,0 +1,94 @@
+"use client";
+
+// 回忆录：把历史消息按停顿一条条弹出来，配合系统录屏保存
+import { useEffect, useRef, useState } from "react";
+import { downloadFile } from "@/lib/download-utils";
+
+export type MemoirState = { from: number; shown: number; typing: boolean };
+type Props = { total: number; isIncoming: (i: number) => boolean; lengthOf: (i: number) => number; onState: (s: MemoirState | null) => void; onClose: () => void };
+
+export function MemoirReplay({ total, isIncoming, lengthOf, onState, onClose }: Props) {
+    const [count, setCount] = useState(Math.min(20, total));
+    const [pause, setPause] = useState(1.5);
+    const [byLength, setByLength] = useState(true);
+    const canCapture = typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getDisplayMedia) && typeof MediaRecorder !== "undefined";
+    const [capture, setCapture] = useState(canCapture);
+    const [phase, setPhase] = useState<"setup" | "countdown" | "play" | "paused" | "done">("setup");
+    const [left, setLeft] = useState(3);
+    const [shown, setShown] = useState(0);
+    const recorder = useRef<MediaRecorder | null>(null);
+    const from = total - count;
+    const stopRecording = () => { if (recorder.current?.state === "recording") recorder.current.stop(); recorder.current = null; };
+
+    useEffect(() => () => { stopRecording(); onState(null); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+    useEffect(() => {
+        if (phase !== "countdown") return;
+        const timer = setTimeout(() => left > 1 ? setLeft(left - 1) : setPhase("play"), 1000);
+        return () => clearTimeout(timer);
+    }, [phase, left]);
+
+    useEffect(() => {
+        if (phase !== "play") return;
+        if (shown >= count) {
+            const timer = setTimeout(() => { stopRecording(); setPhase("done"); }, 2000);
+            return () => clearTimeout(timer);
+        }
+        const next = from + shown;
+        const wait = pause * 1000 + (byLength ? Math.min(3000, lengthOf(next) * 60) : 0);
+        onState({ from, shown, typing: isIncoming(next) });
+        const timer = setTimeout(() => { onState({ from, shown: shown + 1, typing: false }); setShown(shown + 1); }, wait);
+        return () => clearTimeout(timer);
+    }, [phase, shown]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const start = async () => {
+        if (capture && canCapture) {
+            try {
+                const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+                const chunks: Blob[] = [];
+                const rec = new MediaRecorder(stream);
+                rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+                rec.onstop = () => {
+                    stream.getTracks().forEach(t => t.stop());
+                    const type = rec.mimeType || "video/webm";
+                    if (chunks.length) void downloadFile(new Blob(chunks, { type }), `回忆录-${Date.now()}.${type.includes("mp4") ? "mp4" : "webm"}`);
+                };
+                rec.start();
+                recorder.current = rec;
+            } catch { return; } // 没同意录屏就留在设置页
+        }
+        onState({ from, shown: 0, typing: false });
+        setShown(0); setLeft(3); setPhase("countdown");
+    };
+    const exit = () => { stopRecording(); onState(null); onClose(); };
+
+    const card = "w-[84%] max-w-[320px] rounded-2xl bg-neutral-900/95 p-4 text-white text-sm flex flex-col gap-3";
+    const main = "rounded-full bg-white text-black py-2 font-bold";
+
+    if (phase === "play") return <button type="button" aria-label="暂停回放" className="absolute inset-0 z-[60]" onClick={() => setPhase("paused")} />;
+    if (phase === "countdown") return <div className="absolute inset-0 z-[60] grid place-items-center text-6xl font-bold text-white bg-black/30">{left}</div>;
+    return (
+        <div className="absolute inset-0 z-[60] grid place-items-center bg-black/40">
+            {phase === "setup" ? (
+                <div className={card}>
+                    <b className="text-base">回忆录</b>
+                    <label>回放最近 {count} 条<input type="range" className="w-full" min={1} max={total} value={count} onChange={e => setCount(Number(e.target.value))} /></label>
+                    <label>每条停顿 {pause.toFixed(1)} 秒<input type="range" className="w-full" min={0.3} max={8} step={0.1} value={pause} onChange={e => setPause(Number(e.target.value))} /></label>
+                    <label className="flex gap-2"><input type="checkbox" checked={byLength} onChange={e => setByLength(e.target.checked)} />长消息多停一会儿</label>
+                    {canCapture
+                        ? <label className="flex gap-2"><input type="checkbox" checked={capture} onChange={e => setCapture(e.target.checked)} />请求录屏并保存视频</label>
+                        : <p className="opacity-70">这台设备不支持网页内录屏。请先从下拉菜单打开系统录屏，再点开始。</p>}
+                    <p className="opacity-70">开始后点屏幕可暂停。往前还想多放，先在聊天里加载更早的消息。</p>
+                    <button type="button" className={main} onClick={() => void start()}>开始（3 秒倒数）</button>
+                    <button type="button" onClick={exit}>取消</button>
+                </div>
+            ) : (
+                <div className={card}>
+                    {phase === "paused" && <button type="button" className={main} onClick={() => setPhase("play")}>继续</button>}
+                    <button type="button" className={phase === "done" ? main : ""} onClick={() => { stopRecording(); onState(null); setPhase("setup"); }}>重新设置</button>
+                    <button type="button" onClick={exit}>退出回忆录</button>
+                </div>
+            )}
+        </div>
+    );
+}

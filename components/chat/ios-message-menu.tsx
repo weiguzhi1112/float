@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { ChatMessage } from "@/lib/chat-storage";
 import { EmojiPanel, StickerPanel } from "./emoji-panel";
-import { ArrowDownToLine, CheckCircle2, ChevronLeft, Download, Forward, Pencil, Puzzle, Quote, RotateCcw, Star, Trash2, Type, Undo2, Heart, ThumbsUp, ThumbsDown, Laugh, AlertCircle, HelpCircle } from "lucide-react";
+import { ArrowDownToLine, CheckCircle2, ChevronLeft, Download, Forward, Pencil, Puzzle, Quote, RotateCcw, Star, Trash2, Type, Undo2 } from "lucide-react";
 import "./ios-message-menu.css";
 
 const MORE_ICONS: Record<string, typeof Puzzle> = { "引用": Quote, "编辑": Pencil, "编辑回复": Pencil, "转文字": Type, "收藏语音": Star, "取消收藏": Star, "下载语音": Download, "多选": CheckCircle2, "转发": Forward, "撤回消息": Undo2, "重试以下": RotateCcw, "删除": Trash2, "删除以下": ArrowDownToLine };
@@ -24,13 +24,6 @@ type Props = {
 };
 
 const TAPBACKS = ["❤️", "👍", "👎", "😂", "‼️", "❓"];
-// 回应值仍按 emoji 存储，只在显示时换成 SVG；面板里选的其他表情原样显示
-const TAPBACK_ICONS = { "❤️": Heart, "👍": ThumbsUp, "👎": ThumbsDown, "😂": Laugh, "‼️": AlertCircle, "❓": HelpCircle };
-function TapbackIcon({ value }: { value: string }) {
-    const Icon = TAPBACK_ICONS[value as keyof typeof TAPBACK_ICONS];
-    return Icon ? <Icon size="1em" aria-label={value} /> : <>{value}</>;
-}
-
 const Icon = ({ d, children }: { d?: string; children?: ReactNode }) => (
     <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
         {d && <path d={d} />}{children}
@@ -46,7 +39,7 @@ const ICONS = {
 
 export function MessageDecor({ message }: { message: ChatMessage }) {
     return (<>
-        {(message.reaction || message.aiReaction) && <span className="ios-reaction-badge" data-heart={/^(❤️|♥️|❤)$/.test(`${message.reaction || ""}${message.aiReaction || ""}`) || undefined} data-role={message.role}>{message.reaction && <TapbackIcon value={message.reaction} />}{message.aiReaction && <TapbackIcon value={message.aiReaction} />}</span>}
+        {(message.reaction || message.aiReaction) && <span className="ios-reaction-badge" data-heart={/^(❤️|♥️|❤)$/.test(`${message.reaction || ""}${message.aiReaction || ""}`) || undefined} data-role={message.role}>{message.reaction && <span>{message.reaction}</span>}{message.aiReaction && <span>{message.aiReaction}</span>}</span>}
         {[message.attachedSticker, message.aiSticker].map((s, i) => s && <img key={i} className="ios-attached-sticker" data-role={message.role} style={i ? { marginBottom: 30 } : undefined} src={s.url} alt={s.name} />)}
     </>);
 }
@@ -119,7 +112,7 @@ export function IosMessageMenu(p: Props) {
             <div ref={stageRef} className="ios-menu-stage">
                 {(view === "react" || view === "emoji") && (
                     <div className="ios-tapbacks">
-                        {TAPBACKS.map(e => <button key={e} data-on={p.message.reaction === e || undefined} onClick={run(() => p.onReact(p.message.reaction === e ? undefined : e))}><TapbackIcon value={e} /></button>)}
+                        {TAPBACKS.map(e => <button key={e} data-on={p.message.reaction === e || undefined} onClick={run(() => p.onReact(p.message.reaction === e ? undefined : e))}>{e}</button>)}
                         <button onClick={() => setView("emoji")}>＋</button>
                     </div>
                 )}

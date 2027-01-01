@@ -9,6 +9,7 @@ import { useState, useEffect, useCallback, useRef, useMemo, memo } from "react";
 import { kvGet } from "@/lib/kv-db";
 import { findVoiceFavorite } from "@/lib/voice-favorites";
 import { stripSpeechTags } from "@/lib/speech-tags";
+import { quotedSticker } from "@/lib/quote-sticker";
 import { findCustomStickerByName, resolveCustomStickerUrl } from "@/lib/custom-sticker-storage";
 import { isMediaStoreRef, loadMediaObjectUrl } from "@/lib/media-cache-storage";
 import { getChatImageFromIndexedDB } from "@/lib/chat-asset-storage";
@@ -1688,13 +1689,21 @@ function StickerBubble({ msg, characterId }: { msg: ChatMessage; characterId?: s
 
 // ── Quote ─────────────────────────────
 
+export function QuoteText({ msg }: { msg: ChatMessage }) {
+    const sticker = quotedSticker(msg);
+    if (!sticker) return <>{msg.mediaData?.quotePreview}</>;
+    // eslint-disable-next-line @next/next/no-img-element
+    return sticker.url ? <img src={sticker.url} alt={sticker.label} style={{ display: "block", maxWidth: 64, maxHeight: 64 }} /> : <>[表情包] {sticker.label}</>;
+}
+
 function QuoteBubble({ msg, displayContent, defaultTranslationExpanded = false }: { msg: ChatMessage; displayContent?: string; defaultTranslationExpanded?: boolean }) {
     const d = msg.mediaData;
+    const sticker = quotedSticker(msg);
     return (
         <div className="chat-quote-message max-w-full">
-            {d?.quotePreview && (
+            {(d?.quotePreview || sticker) && (
                 <div className="chat-quote-preview bg-black/[0.06] border-l-[3px] border-l-black/15 px-2.5 py-1.5 ts-12 text-[var(--c-icon)] mb-1.5 rounded-r-[6px] truncate max-w-full">
-                    {d.quotePreview}
+                    <QuoteText msg={msg} />
                 </div>
             )}
             {msg.content && <TextBubble content={displayContent ?? msg.content} defaultTranslationExpanded={defaultTranslationExpanded} />}

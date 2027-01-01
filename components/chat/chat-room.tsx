@@ -31,7 +31,7 @@ import { splitBilingualText } from "@/lib/bilingual-text";
 import { VoiceFavoritesSheet } from "./voice-favorites-sheet";
 import { loadUserTranslateLang, translateUserText, USER_TRANSLATE_LANGS } from "@/lib/user-translate";
 import { ForwardSheet } from "./chat-record";
-import { MessageBubble, MediaDetailModal, prewarmStickerCache, synthesizeVoiceForMessage, BilingualTextBlock, isStandaloneHtmlPreviewContent, normalizeTextBubbleContent } from "./message-bubble";
+import { QuoteText, MessageBubble, MediaDetailModal, prewarmStickerCache, synthesizeVoiceForMessage, BilingualTextBlock, isStandaloneHtmlPreviewContent, normalizeTextBubbleContent } from "./message-bubble";
 import { GeneratedImageErrorDialog } from "./generated-image-error-dialog";
 import { PhotoInputModal, TextPhotoModal, VoiceRecordModal, RedPacketModal, LocationInputModal, SystemInstructionModal } from "./rich-input-modals";
 import { EmojiPanel, StickerPanel } from "./emoji-panel";
@@ -52,6 +52,7 @@ import rehypeRaw from "rehype-raw";
 import remarkGfm from "remark-gfm";
 import { createPortal } from "react-dom";
 import { SelectionShot, collectShotRows } from "./chat-shot";
+import { MemoirReplay, type MemoirState } from "./memoir-replay";
 
 import { loadCharacters } from "@/lib/character-storage";
 import { applyAvatarPick } from "@/lib/chat-avatar-pick";
@@ -1292,6 +1293,11 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     const pickup = chatSkin === "pickup";
     const ios6 = chatSkin === "ios6";
     const [messages, setMessages] = useState<ChatMessage[]>([]);
+    const [memoirOpen, setMemoirOpen] = useState(false);
+    const [memoir, setMemoir] = useState<MemoirState | null>(null);
+    // 回放期间不加载更早消息，否则序号会错位
+    const memoirActiveRef = useRef(false);
+    memoirActiveRef.current = memoirOpen;
     const [transientMessages, setTransientMessages] = useState<ChatMessage[]>([]);
     const [stickerReady, setStickerReady] = useState(false);
     const [character, setCharacter] = useState<Character | null>(() => {
@@ -2159,7 +2165,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     }, [restoreScrollAnchor, stopLoadMoreAnchorTracking]);
 
     const loadMore = useCallback(() => {
-        if (!hasMore || loadingMoreRef.current) return;
+        if (memoirActiveRef.current || !hasMore || loadingMoreRef.current) return;
         stopLoadMoreAnchorTracking();
         loadingMoreRef.current = true;
         initialScrollVersionRef.current += 1;
@@ -4219,7 +4225,9 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         const isQuoting = !!quotingMessage;
         const quoteData = quotingMessage ? {
             quoteMessageId: quotingMessage.id,
-            quotePreview: quotingMessage.content.slice(0, 50),
+            quotePreview: quotingMessage.mediaType === "sticker"
+                ? `[表情包:${quotingMessage.mediaData?.label || ""}]`
+                : quotingMessage.content.slice(0, 50),
             quoteRole: quotingMessage.role,
         } : undefined;
         setQuotingMessage(null);
@@ -5794,8 +5802,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                 : character?.avatar ? <img src={character.avatar} alt="" /> : <ChatFallbackAvatar />}
                         </span>
                         <span className="chat-classic-name">
-                        {(isGenerating || isOfflineGenerating) ? (
-                            <>{offlineMode ? "线下生成中" : "对方正在输入"}<span className="chat-typing-dots"><i/><i/><i/></span></>
+                        {(memoir ? memoir.typing : isGenerating || isOfflineGenerating) ? (
+                            <>{offlineMode && !memoir ? "线下生成中" : "对方正在输入"}<span className="chat-typing-dots"><i/><i/><i/></span></>
                         ) : (<>
                         {offlineMode ? "线下 · " : ""}
                         {session.isGroup
@@ -6096,6 +6104,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                     </button>
                 )}
                 {!offlineMode && projectedMessages.map((msg, idx) => {
+                    if (memoir && (idx < memoir.from || idx >= memoir.from + memoir.shown)) return null;
                     // ── 连续图片合成一叠（多选时展开，方便逐张勾选） ──
                     if (!isMultiSelectMode && idx > 0 && sameImageRun(msg, projectedMessages[idx - 1])) return null;
                     const stack = [msg];
@@ -6465,8 +6474,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                             {session.isGroup && msg.role !== "user" && (
                                                 <span className="chat-group-sender-name">{msg.senderName || ""}{renderGroupRoleBadge(msg.senderCharacterId)}</span>
                                             )}
-                                            {msg.mediaType === "quote" && msg.mediaData?.quotePreview && (
-                                                <div className="chat-classic-reply"><span>{msg.mediaData.quotePreview}</span></div>
+                                            {msg.mediaType === "quote" && (msg.mediaData?.quotePreview || msg.mediaData?.quoteMessageId) && (
+                                                <div className="chat-classic-reply"><span><QuoteText msg={msg} /></span></div>
                                             )}
                                             <div
                                             {...(editingMessageId !== msg.id ? {
@@ -6492,7 +6501,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                             {/* Message Actions Popup */}
                                             {activeMessageId === target.id && renderBubbleContextMenu(target)}
 
-                                            {pickup && msg.mediaType === "quote" && msg.mediaData?.quotePreview && <div className="pk-quote">{msg.mediaData.quotePreview}</div>}
+                                            {pickup && msg.mediaType === "quote" && msg.mediaData?.quotePreview && <div className="pk-quote"><QuoteText msg={msg} /></div>}
                                             {msg.subtext && <strong className="chat-classic-subtext">{msg.subtext}</strong>}
                                             {stack.length > 1 ? (
                                                 <ChatImageStack
@@ -6640,7 +6649,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                     );
                 })}
                 {/* 正在输入气泡：只有「原生玻璃」外观显示 */}
-                {!offlineMode && isGenerating && !streamPreview && <div className="chat-glass-typing" aria-hidden="true"><i /><i /><i /></div>}
+                {!offlineMode && (memoir ? memoir.typing : isGenerating && !streamPreview) && <div className="chat-glass-typing" aria-hidden="true"><i /><i /><i /></div>}
                 {/* 流式生成预览：生成中实时显示原文增量，结束后由正式消息替换 */}
                 {!offlineMode && streamPreview && (
                     <div className="chat-stream-preview" data-ui="stream-preview">
@@ -6697,6 +6706,18 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 <div style={{ overflowAnchor: 'auto', height: 1 }} />
             </div>
 
+            {memoirOpen && projectedMessages.length > 0 && (
+                <MemoirReplay
+                    total={projectedMessages.length}
+                    isIncoming={i => projectedMessages[i] ? uiRole(projectedMessages[i]) === "assistant" : false}
+                    lengthOf={i => projectedMessages[i]?.content.length ?? 0}
+                    onState={state => {
+                        setMemoir(state);
+                        requestAnimationFrame(() => { const el = scrollRef.current; if (el) el.scrollTop = el.scrollHeight; });
+                    }}
+                    onClose={() => setMemoirOpen(false)}
+                />
+            )}
             {selectionShot?.sessionId === session.id && wrapperRef.current && (
                 <SelectionShot room={wrapperRef.current} rowsHtml={selectionShot.rowsHtml} onClose={() => setSelectionShot(null)} />
             )}
@@ -6874,6 +6895,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 <div className="chat-settings-layer absolute inset-0 z-50">
                     <ChatSettingsPanel
                         session={session}
+                        onMemoir={offlineMode ? undefined : () => { setShowSettings(false); setMemoirOpen(true); }}
                         onClose={() => {
                             setShowSettings(false);
                             // 设置页里可能换过头像
