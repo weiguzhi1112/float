@@ -69,9 +69,9 @@
 
 /* 纪念物六屏 */
 .diary-app.env-room.ks{isolation:isolate;overflow-y:auto;color:#33312f;background:url("./ks/paper.webp") #ece9e2}
-.ks-head{flex-shrink:0;padding:var(--page-header-safe-top,48px) 28px 12px}
+.ks-head{flex-shrink:0;padding:max(var(--page-header-safe-top,48px),calc(env(safe-area-inset-top,0px) + 18px)) 28px 12px}
 .ks-bar{display:flex;justify-content:space-between;align-items:center;margin:0 -14px;font-size:14px;color:#726e68}
-.ks-bar button{width:44px;height:44px;font-size:30px;color:#33312f}
+.ks-bar button{position:relative;z-index:2;width:44px;height:44px;font-size:30px;color:#33312f}
 .ks-head h1{margin:8px 0 0;font:400 40px/1.2 Inter,system-ui,sans-serif;color:#0a0a0a}
 .ks-head h1::after{content:"";display:block;width:77px;height:4px;margin:10px 0;background:linear-gradient(90deg,#0a0a0a 38px,transparent 38px 39px,#0a0a0a 39px)}
 .ks-head p{margin:0;font:15px/1.7 "Noto Serif SC","Songti SC",serif}

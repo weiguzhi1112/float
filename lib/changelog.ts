@@ -1,5 +1,8 @@
 // 每次更新在最前面加一条；version 变了，用户就会看到一次公告
 export const CHANGELOG = [
+  { version: "2027.01.01-185", title: "修复返回按钮点不到", items: [
+    "节日卡片等手记子页面的页头下移，返回按钮不再贴着屏幕顶部",
+  ] },
   { version: "2027.01.01-184", title: "手机动作支持更多应用", items: [
     "除 MacroDroid 外，新增 Tasker + Join、Automate、Hamibot，每个动作可单独选用哪个应用",
     "设置里的 MacroDroid 改名为“手机动作”",
