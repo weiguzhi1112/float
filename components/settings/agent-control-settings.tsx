@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { getAgent, runAgentTask } from "@/lib/agent-control";
+import { AGENT_PRESETS } from "@/lib/agent-presets";
 import { pushChatMessage } from "@/lib/chat-storage";
 import { kvGet, kvSet } from "@/lib/kv-db";
 import { getAgentChat, setAgentChat } from "@/lib/agent-directive";
@@ -43,6 +44,12 @@ export function AgentControlSettings({ onNotice }: { onNotice: (msg: string) => 
     }, [agent, onNotice]);
 
     if (!agent) return null;
+
+    const presets = AGENT_PRESETS.flatMap(p => {
+        const found = apps.find(a => p.pkgs.includes(a.pkg));
+        return found ? [{ ...p, pkg: found.pkg }] : [];
+    });
+    const preset = presets.find(p => p.pkg === pkg);
 
     const useShizuku = async () => {
         try {
@@ -91,6 +98,13 @@ export function AgentControlSettings({ onNotice }: { onNotice: (msg: string) => 
     return (
         <div className="page-menu lock-compact">
             <p className="menu-group-desc">代操作：让 TA 在指定应用里帮你回消息、点按钮。屏幕文字（读不到时是截图）会发给模型接口；微信、QQ 等可能把自动操作判为外挂。</p>
+            <p className="menu-group-desc" role="status">无障碍状态：{enabled ? "● 已连接" : "○ 未连接"}</p>
+            {!enabled && <details className="menu-group-desc">
+                <summary>开不了或老是断开？</summary>
+                <p>1. 开关是灰的或提示“受限制的设置”：到系统设置 → 应用 → Float，点右上角菜单里的“允许受限制的设置”，再回无障碍里开。</p>
+                <p>2. 开着但显示未连接：把开关关掉再打开一次。</p>
+                <p>3. 过一会儿就断：给 Float 打开“自启动”，省电策略改成“无限制”，并在最近任务里锁住它。</p>
+            </details>}
             {!enabled && <button type="button" className="ui-btn ui-btn-action" onClick={() => void agent.openAccessibility()}>开启「Float 代操作」权限</button>}
             {shizuku.supported && (shizuku.running
                 ? <button type="button" className="ui-btn ui-btn-action" onClick={() => void useShizuku()}>{shizuku.granted ? (enabled ? "用 Shizuku 重连代操作" : "用 Shizuku 一键开启") : "授权 Shizuku"}</button>
@@ -103,8 +117,15 @@ export function AgentControlSettings({ onNotice }: { onNotice: (msg: string) => 
                 <option value="">选择应用</option>
                 {apps.map(a => <option key={a.pkg} value={a.pkg}>{a.label}</option>)}
             </select>
+            {presets.length > 0 && <>
+                <p className="menu-group-desc">常见用法（点应用，再点一句话；〔 〕里的内容改成你的）</p>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    {presets.map(p => <button type="button" key={p.label} className={`ui-btn ${p.pkg === pkg ? "ui-btn-action" : "ui-btn-outline"}`} aria-pressed={p.pkg === pkg} onClick={() => setPkg(p.pkg)}>{p.label}</button>)}
+                </div>
+                {preset?.tasks.map(t => <button type="button" key={t} className="ui-btn ui-btn-ghost" style={{ width: "100%", textAlign: "left" }} onClick={() => setTask(t)}>{t}</button>)}
+            </>}
             <textarea className="ui-textarea" style={{ width: "100%", margin: "8px 0" }} rows={3} value={task} onChange={e => setTask(e.target.value)} placeholder="例如：打开和小王的聊天，看看他说了什么，帮我回一句晚点到" />
-            <button type="button" className="ui-btn ui-btn-action" disabled={busy || !enabled} onClick={() => void start()}>{busy ? "进行中…" : "开始"}</button>
+            <button type="button" className="ui-btn ui-btn-action" disabled={busy || !enabled || /〔.*〕/.test(task)} onClick={() => void start()}>{busy ? "进行中…" : "开始"}</button>
             <button type="button" className="ui-btn ui-btn-ghost" disabled={!pkg || !sessionId || !task.trim()} onClick={() => keep([...saved.filter(s => s.task !== task.trim()), { pkg, sessionId, task: task.trim() }])}>存为常用任务</button>
             {saved.map(s => (
                 <div key={s.task} style={{ display: "flex", gap: 8 }}>

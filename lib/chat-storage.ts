@@ -1223,7 +1223,7 @@ function applyAiReactions(msg: ChatMessage): ChatMessage {
 
 /** 手机动作发出后插一条系统提示，并让打开着的聊天室立刻刷新 */
 function pushMacroNotice(sessionId: string): void {
-    pushChatMessage({ sessionId, role: "system", content: "（动了一下你的手机）" });
+    pushChatMessage({ sessionId, role: "system", content: "动了一下你的手机" });
     window.dispatchEvent(new CustomEvent("chat-messages-updated", { detail: { sessionId } }));
 }
 

@@ -1,8 +1,11 @@
 // 网页版代操作：角色写 [手机:动作名]，网页调 MacroDroid 的 Webhook，手机上对应的宏去执行
 import { kvGet, kvSet } from "./kv-db";
 
-export type MacroAction = { name: string; id: string; note?: string };
-export type MacroSetting = { url: string; sessionId: string; actions: MacroAction[]; auto?: boolean };
+export type Via = "macrodroid" | "join" | "automate" | "hamibot";
+export const VIA_LABEL: Record<Via, string> = { macrodroid: "MacroDroid", join: "Tasker + Join", automate: "Automate", hamibot: "Hamibot" };
+type Creds = Record<string, string>;
+export type MacroAction = { name: string; id: string; note?: string; via?: Via }; // 没写 via 的是以前的 MacroDroid 动作
+export type MacroSetting = { url: string; sessionId: string; actions: MacroAction[]; auto?: boolean; join?: Creds; automate?: Creds; hamibot?: Creds };
 
 const KEY = "macrodroid-v1";
 export function getMacro(): MacroSetting {
@@ -32,18 +35,40 @@ export async function fireMacro(url: string, id: string, text = ""): Promise<voi
     await fetch(macroLink(url, id, text), { mode: "no-cors", cache: "no-store" });
 }
 
-const allowed = (s: MacroSetting, sessionId?: string) => !!sessionId && s.sessionId === sessionId && validMacroUrl(s.url) && s.actions.length > 0;
+export function viaReady(s: MacroSetting, via: Via = "macrodroid"): boolean {
+    if (via === "join") return !!(s.join?.key && s.join?.device);
+    if (via === "automate") return !!(s.automate?.secret && s.automate?.to);
+    if (via === "hamibot") return !!(s.hamibot?.token && s.hamibot?.device);
+    return validMacroUrl(s.url);
+}
+
+/** 按动作选的通道发出去。MacroDroid 和 Join 只能确认请求已发出；另外两个经服务器转发，能知道接口是否收下 */
+export async function fireAction(s: MacroSetting, action: MacroAction, text = ""): Promise<void> {
+    const via = action.via ?? "macrodroid";
+    if (!viaReady(s, via)) throw new Error(`${VIA_LABEL[via]} 还没填好`);
+    if (via === "macrodroid") return fireMacro(s.url, action.id, text);
+    if (via === "join") {
+        const query = new URLSearchParams({ apikey: s.join!.key, deviceId: s.join!.device, text: text ? `${action.id}=:=${text}` : action.id });
+        await fetch(`https://joinjoaomgcd.appspot.com/_ah/api/messaging/v1/sendPush?${query}`, { mode: "no-cors", cache: "no-store" });
+        return;
+    }
+    const res = await fetch("/api/phone-relay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...s[via], via, id: action.id, text }) });
+    if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || "转发失败");
+}
+
+const readyActions = (s: MacroSetting) => s.actions.filter(a => viaReady(s, a.via));
+const allowed = (s: MacroSetting, sessionId?: string) => !!sessionId && s.sessionId === sessionId && readyActions(s).length > 0;
 
 // 按顺序一步步发，中间等手机做完；某步发不出去就停下
 let queue: Promise<void> = Promise.resolve();
-type Step = { name: string; id: string; text: string };
-function runSteps(url: string, steps: Step[], auto: boolean, onSent: () => void) {
+type Step = MacroAction & { text: string };
+function runSteps(setting: MacroSetting, steps: Step[], auto: boolean, onSent: () => void) {
     queue = queue.then(async () => {
         const list = steps.map(s => s.text ? `${s.name}：${s.text}` : s.name).join("\n");
         if (!auto && !window.confirm(`角色想操作你的手机：\n${list}\n\n允许吗？`)) return steps.forEach(s => log(`${s.name}　已拒绝`));
         let notified = false;
         for (const step of steps) {
-            try { await fireMacro(url, step.id, step.text); }
+            try { await fireAction(setting, step, step.text); }
             catch (e) { log(`${step.name}　发送失败`); throw e; }
             log(`${step.name}　已发出`);
             // 一组动作只提示一次；被拒绝或没发出去就不提示
@@ -56,7 +81,7 @@ function runSteps(url: string, steps: Step[], auto: boolean, onSent: () => void)
 export function macroPrompt(sessionId?: string): string {
     const s = getMacro();
     return allowed(s, sessionId)
-        ? `【手机动作】你可以触发对方手机上的这些动作：${s.actions.map(a => a.note ? `${a.name}（${a.note}）` : a.name).join("、")}。只在对方要求或明确同意时，单独一行写 [手机:动作名]，需要附带内容时写 [手机:动作名|内容]。动作名照抄。要连续操作就按顺序写多行（最多 5 步）。你看不到执行结果，不要声称已经成功。`
+        ? `【手机动作】你可以触发对方手机上的这些动作：${readyActions(s).map(a => a.note ? `${a.name}（${a.note}）` : a.name).join("、")}。只在对方要求或明确同意时，单独一行写 [手机:动作名]，需要附带内容时写 [手机:动作名|内容]。动作名照抄。要连续操作就按顺序写多行（最多 5 步）。你看不到执行结果，不要声称已经成功。`
         : "";
 }
 
@@ -65,14 +90,14 @@ export function takeMacroDirective(content: string, sessionId: string, createdAt
     if (!allowed(s, sessionId)) return content;
     const calls: Step[] = [];
     const rest = content.replace(/\[手机[:：]\s*([^\]\n|｜]{1,40})(?:[|｜]([^\]\n]{0,200}))?\]/g, (_, name: string, text = "") => {
-        const action = s.actions.find(a => a.name === name.trim());
-        if (action) calls.push({ name: action.name, id: action.id, text: text.trim() });
+        const action = readyActions(s).find(a => a.name === name.trim());
+        if (action) calls.push({ ...action, text: text.trim() });
         return "";
     });
     if (rest === content) return content;
     // 补进来的旧消息不触发；一条消息最多 5 步
     if (Date.now() - new Date(createdAt).getTime() < 5 * 60_000) {
-        if (calls.length) setTimeout(() => runSteps(s.url, calls.slice(0, 5), !!s.auto, onSent), 0);
+        if (calls.length) setTimeout(() => runSteps(s, calls.slice(0, 5), !!s.auto, onSent), 0);
     }
     // 只有指令的消息留空（聊天室会隐藏空气泡），提示改由系统消息显示
     return rest.trim();

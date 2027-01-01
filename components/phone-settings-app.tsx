@@ -195,7 +195,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                 : currentPage === "appLock"
                     ? "应用锁机"
                 : currentPage === "macrodroid"
-                    ? "MacroDroid"
+                    ? "手机动作"
                 : currentPage === "changelog"
                     ? "更新日志"
                 : SETTINGS_MENU.find(m => m.id === currentPage)?.label || "设置";
@@ -476,7 +476,7 @@ export function PhoneSettingsApp({ onClose, onNotice }: SettingsPageProps) {
                         <div>
                             <h3 className="settings-menu-section-title">Automation</h3>
                             <div className="mt-[10px]">
-                                <MenuGroup items={[{ icon: Lock, label: "MacroDroid", desc: "让角色触发手机上的宏", onClick: () => setCurrentPage("macrodroid") }]} />
+                                <MenuGroup items={[{ icon: Lock, label: "手机动作", desc: "MacroDroid、Tasker、Automate、Hamibot", onClick: () => setCurrentPage("macrodroid") }]} />
                             </div>
                         </div>
                         {isNativeApk() && (
