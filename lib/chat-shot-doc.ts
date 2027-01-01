@@ -17,12 +17,12 @@ function collectStyles(doc: Document): string {
         .join("");
 }
 
-export function buildShotDoc(room: HTMLElement, rowsHtml: string, head: ShotHead): string {
+export function buildShotDoc(room: HTMLElement, rowsHtml: string, head?: ShotHead): string {
     const doc = room.ownerDocument;
     const clone = room.cloneNode(true) as HTMLElement;
     for (const attr of ["data-settings-open", "data-loading", "id"]) clone.removeAttribute(attr);
 
-    clone.classList.toggle("chat-classic-group", !!head.group);
+    if (head) clone.classList.toggle("chat-classic-group", !!head.group);
 
     // 只留顶栏、消息区、底栏；菜单、弹层、特效都不带
     for (const child of [...clone.children]) {
@@ -37,9 +37,9 @@ export function buildShotDoc(room: HTMLElement, rowsHtml: string, head: ShotHead
     if (body) body.innerHTML = rowsHtml;
 
     const name = clone.querySelector(".page-header .chat-classic-name");
-    if (name) name.textContent = head.name;
+    if (name && head) name.textContent = head.name;
     const avatar = clone.querySelector(".page-header .chat-classic-avatar");
-    if (avatar) {
+    if (avatar && head) {
         avatar.classList.toggle("chat-classic-avatar-grid", head.avatars.length > 1);
         avatar.replaceChildren(...head.avatars.slice(0, 4).map(src => {
             if (src) {

@@ -51,6 +51,7 @@ import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import remarkGfm from "remark-gfm";
 import { createPortal } from "react-dom";
+import { SelectionShot, collectShotRows } from "./chat-shot";
 
 import { loadCharacters } from "@/lib/character-storage";
 import { applyAvatarPick } from "@/lib/chat-avatar-pick";
@@ -1485,6 +1486,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     const [retryTarget, setRetryTarget] = useState<{ kind: "online" | "offline"; id: string } | null>(null);
     const [contextMenuAnchor, setContextMenuAnchor] = useState<ContextMenuAnchor | null>(null);
     const [isMultiSelectMode, setIsMultiSelectMode] = useState(false);
+    const [selectionShot, setSelectionShot] = useState<{ sessionId: string; rowsHtml: string } | null>(null);
     const [selectedMessageIds, setSelectedMessageIds] = useState<Set<string>>(new Set());
     const [forwardOpen, setForwardOpen] = useState(false);
     const [showConfirmMultiDelete, setShowConfirmMultiDelete] = useState(false);
@@ -5646,6 +5648,21 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
         setSelectedMessageIds(new Set([storedId]));
     }, [getSelectableStoredMessageId]);
 
+    const takeSelectionShot = () => {
+        const room = wrapperRef.current;
+        if (!room) return;
+        const ids = projectedMessages
+            .filter(m => selectedMessageIds.has(getSelectableStoredMessageId(m) || ""))
+            .map(m => m.id);
+        const rowsHtml = collectShotRows(room, ids);
+        if (!rowsHtml) {
+            showChatToast("选中的内容没法截图");
+            return;
+        }
+        cancelMultiSelect();
+        setSelectionShot({ sessionId: session.id, rowsHtml });
+    };
+
     const confirmMultiDelete = useCallback(() => {
         if (multiDeleteTargetIds.length === 0) {
             showChatToast("请选择要删除的消息");
@@ -6680,6 +6697,10 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 <div style={{ overflowAnchor: 'auto', height: 1 }} />
             </div>
 
+            {selectionShot?.sessionId === session.id && wrapperRef.current && (
+                <SelectionShot room={wrapperRef.current} rowsHtml={selectionShot.rowsHtml} onClose={() => setSelectionShot(null)} />
+            )}
+
             {/* Input Bar — absolute at bottom, same layer as header */}
             {isMultiSelectMode && !offlineMode && (
                 <div className="chat-multi-select-bar chat-room-main-pane" data-ui="multi-select">
@@ -6701,6 +6722,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                         </span>
                     </div>
                     <button type="button" disabled={selectedMessageIds.size === 0} onClick={() => setForwardOpen(true)}>转发</button>
+                    <button type="button" disabled={selectedMessageIds.size === 0} onClick={takeSelectionShot}>截图</button>
                     {forwardOpen && <ForwardSheet onClose={() => setForwardOpen(false)} onPick={targetId => {
                         const user = userIdentity?.name || "用户";
                         const peer = loadCharacters().find(c => c.id === session.contactId)?.name || "对方";

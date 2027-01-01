@@ -310,3 +310,86 @@ export function ChatShotCard({ message, userName = "你", renderMessage }: Props
             </div>, room)}
     </>);
 }
+
+/** 把聊天室里已经渲染好的几条消息原样拷出来，美化样式和屏幕上一致 */
+export function collectShotRows(room: HTMLElement, ids: string[]): string {
+    const all = [...room.querySelectorAll<HTMLElement>('.chat-msg-wrapper[id^="message-"]')]
+        .filter(el => el.parentElement!.style.display !== "none");
+    const wanted = new Set(ids.map(id => `message-${id}`));
+    const picked = all.map((el, i) => ({ el, i })).filter(({ el }) => wanted.has(el.id));
+    return picked.map(({ el, i }, n) => {
+        const holder = el.parentElement!.cloneNode(true) as HTMLElement;
+        holder.querySelectorAll(".chat-multi-select-check, [data-reasoning-row]").forEach(x => x.remove());
+        const row = holder.querySelector<HTMLElement>(".chat-msg-wrapper[id]")!;
+        for (const attr of ["data-multi-select", "data-selected", "data-active", "data-highlight"]) row.removeAttribute(attr);
+        // 跳着选时，气泡的连续样式和尾巴要按截图里的前后关系重算
+        if (picked[n - 1]?.i !== i - 1) row.removeAttribute("data-consecutive");
+        if (picked[n + 1]?.i !== i + 1 && row.getAttribute("data-role") !== "system") row.setAttribute("data-tail", "");
+        // 第一条上面没有时间时，借用它前面最近的一个
+        if (n === 0 && !holder.querySelector(".chat-time-label")) {
+            const time = all.slice(0, i).reverse()
+                .map(x => x.parentElement!.querySelector(".chat-time-label")).find(Boolean)?.parentElement;
+            if (time) holder.prepend(time.cloneNode(true));
+        }
+        return holder.outerHTML;
+    }).join("");
+}
+
+/** 多选消息后的长截图预览 */
+export function SelectionShot({ room, rowsHtml, onClose }: { room: HTMLElement; rowsHtml: string; onClose: () => void }) {
+    const [snap, setSnap] = useState<{ html: string; width: number; height: number } | null>(null);
+    const [page, setPage] = useState<HTMLElement | null>(null);
+    const [png, setPng] = useState<{ blob: Blob; url: string } | null>(null);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+    useEffect(() => () => { if (png) URL.revokeObjectURL(png.url); }, [png]);
+    // 等退出多选、输入栏回来以后再拍整页
+    useEffect(() => {
+        const timer = window.setTimeout(() => setSnap({
+            html: buildShotDoc(room, rowsHtml),
+            width: room.clientWidth,
+            height: room.clientHeight,
+        }), 250);
+        return () => window.clearTimeout(timer);
+    }, [room, rowsHtml]);
+
+    const generate = async () => {
+        if (!page || busy) return;
+        setBusy(true);
+        setError("");
+        try {
+            const blob = await domToPng(page);
+            setPng({ blob, url: URL.createObjectURL(blob) });
+        } catch (err) {
+            console.error("[chat-shot] export failed", err);
+            setError("生成图片失败，可以少选几条再试");
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const save = () => {
+        if (!png) return;
+        setError("");
+        downloadFile(png.blob, `聊天截图-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-")}.png`)
+            .catch(() => setError("没能打开系统保存，试试长按图片保存"));
+    };
+
+    return createPortal(
+        <div className="cs-mask" onClick={e => { stop(e); onClose(); }} onPointerDown={stop} onTouchStart={stop} onTouchMove={stop} onTouchEnd={stop}>
+            <div className="cs-full" onClick={stop}>
+                <div className="cs-scroll">
+                    {png ? <img className="cs-preview" src={png.url} alt="聊天截图" />
+                        : snap ? <Screen {...snap} maxWidth={Math.min(420, window.innerWidth - 32)} onReady={setPage} />
+                            : <div className="cs-empty">截图加载中…</div>}
+                </div>
+                {error && <p className="cs-error">{error}</p>}
+                <div className="cs-actions">
+                    {png
+                        ? <button type="button" onClick={save}>保存图片</button>
+                        : <button type="button" onClick={generate} disabled={busy || !page}>{busy ? "生成中…" : "生成 PNG"}</button>}
+                    <button type="button" onClick={onClose}>关闭</button>
+                </div>
+            </div>
+        </div>, room);
+}
