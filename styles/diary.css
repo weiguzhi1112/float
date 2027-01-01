@@ -3964,7 +3964,7 @@
 /* ── icity ── */
 .diary-app.ict { display:flex; flex-direction:column; height:100%; background:#efedee; color:#222; }
 .ict button { color:inherit; }
-.ict-bar { display:flex; align-items:center; gap:10px; padding:calc(env(safe-area-inset-top,0px) + 14px) 14px 10px; color:#777; }
+.ict-bar { display:flex; align-items:center; gap:10px; padding:max(var(--page-header-safe-top,48px), calc(env(safe-area-inset-top,0px) + 14px)) 14px 10px; color:#777; }
 .ict-bar h1 { flex:1; font-size:18px; color:#222; } .ict-bar h1 b { font-size:24px; }
 .ict-main { flex:1; min-height:0; overflow-y:auto; padding:8px; }
 .ict-main > input, .ict textarea, .ict-reply input { width:100%; padding:10px 12px; border:1px solid #ddd; background:#fff; color:#222; font-size:16px; margin-bottom:8px; }
@@ -3982,7 +3982,7 @@
 .ict-reply { display:flex; gap:8px; } .ict-reply input { flex:1; min-width:0; margin:0; }
 .ict .ict-send { padding:9px 20px; border-radius:6px; background:#4cc764; color:#fff; } .ict .ict-send:disabled { opacity:.5; }
 .ict-hero { position:relative; height:190px; margin:-8px -8px 60px; background:#000; }
-.ict .ict-hero button { position:absolute; left:14px; top:calc(env(safe-area-inset-top,0px) + 14px); color:#fff; }
+.ict .ict-hero button { position:absolute; left:14px; top:max(var(--page-header-safe-top,48px), calc(env(safe-area-inset-top,0px) + 14px)); color:#fff; }
 .ict-hero i { position:absolute; left:calc(50% - 52px); bottom:-40px; width:104px; height:104px; border-radius:50%; background:#000; border:2px solid #fff; }
 .ict-name { display:block; text-align:center; color:#bbb; } .ict-name input { border:0; background:none; color:#999; font-size:16px; }
 .ict-stats { text-align:center; padding:14px; color:#aaa; } .ict-stats b { color:#4a88c7; font-size:20px; margin-left:12px; }
@@ -3998,7 +3998,7 @@
 /* ══ 北欧黑白杂志 ══ */
 .diary-app.mg { display:flex; flex-direction:column; height:100%; background:#f7f6f4; color:#151515; }
 .mg button { color:inherit; background:none; border:0; text-align:left; }
-.mg-top { display:flex; justify-content:space-between; padding:calc(env(safe-area-inset-top,0px) + 18px) 26px 0; font-size:10px; letter-spacing:.4em; color:#999; }
+.mg-top { display:flex; justify-content:space-between; padding:max(var(--page-header-safe-top,48px), calc(env(safe-area-inset-top,0px) + 18px)) 26px 0; font-size:10px; letter-spacing:.4em; color:#999; }
 .mg-main { flex:1; min-height:0; overflow-y:auto; padding:0 26px 60px; }
 .mg-mast { display:flex; justify-content:space-between; align-items:flex-start; padding:34px 0 56px; }
 .mg-mast h1 { writing-mode:vertical-rl; font:200 44px/1 "Songti SC","Noto Serif SC",serif; letter-spacing:.3em; }
@@ -4050,7 +4050,7 @@
 .icy button { background:none; border:0; padding:0; color:inherit; }
 .icy i { flex:none; border-radius:50%; background:#000; }
 .icy input, .icy textarea { border:0; outline:0; background:transparent; color:var(--ink); font-size:16px; }
-.icy-bar { display:flex; align-items:center; gap:20px; padding:calc(env(safe-area-inset-top,0px) + 16px) 22px 12px 18px; color:var(--bar); box-shadow:0 1px 3px #0002; }
+.icy-bar { display:flex; align-items:center; gap:20px; padding:max(var(--page-header-safe-top,48px), calc(env(safe-area-inset-top,0px) + 16px)) 22px 12px 18px; color:var(--bar); box-shadow:0 1px 3px #0002; }
 .icy-bar h1 { flex:1; font-size:21px; font-weight:700; } .icy-bar h1 b { font-size:32px; letter-spacing:-.04em; } .icy-bar h1.is-mid { text-align:center; font-size:18px; color:var(--ink); } .icy-bar > i { width:28px; background:none; }
 .icy-bar button { position:relative; } .icy-bar em { position:absolute; top:1px; left:0; right:0; font:700 10px/18px sans-serif; text-align:center; }
 .icy-main { flex:1; min-height:0; overflow-y:auto; padding:8px 7px; }
@@ -4066,7 +4066,7 @@
 .icy .icy-card button[aria-pressed="true"] { color:#e5484d; }
 .icy .icy-start { display:flex; align-items:flex-start; gap:18px; width:100%; min-height:188px; padding:14px 26px; background:var(--card); color:var(--bar); font-size:21px; line-height:52px; }
 .icy .icy-start :is(img,i) { width:52px; height:52px; border-radius:50%; border:1px solid #0001; background:var(--card); }
-.icy-write { position:absolute; inset:0; z-index:5; display:flex; flex-direction:column; padding-top:env(safe-area-inset-top,0px); background:var(--card); } .diary-app.icy { position:relative; }
+.icy-write { position:absolute; inset:0; z-index:5; display:flex; flex-direction:column; padding-top:var(--page-header-safe-top,48px); background:var(--card); } .diary-app.icy { position:relative; }
 .icy-write header { display:flex; align-items:center; gap:18px; margin:0 20px; padding:16px 0 8px; border-bottom:1px solid #8882; color:var(--mute); }
 .icy-write header :is(img,i) { width:42px; height:42px; border-radius:50%; border:1px solid #8883; background:var(--card); } .icy-write header input { flex:1; min-width:0; }
 .icy-write > input { margin:8px 20px; } .icy-write textarea { flex:1; resize:none; padding:12px 20px; } .icy-write > img { max-height:160px; align-self:flex-start; margin:0 20px; }
@@ -4082,7 +4082,7 @@
 .icy-reply input { flex:1; min-width:0; padding:0 8px; background:var(--card); }
 .icy-comment { background:var(--card); padding:10px 20px; margin-bottom:2px; }
 .icy-main:has(.icy-me) { padding:0; }
-.icy-hero { display:flex; justify-content:space-between; align-items:flex-start; height:260px; padding:calc(env(safe-area-inset-top,0px) + 20px) 22px 0; background:#000; color:#fff; } .icy-hero span { display:flex; gap:22px; }
+.icy-hero { display:flex; justify-content:space-between; align-items:flex-start; height:260px; padding:max(var(--page-header-safe-top,48px), calc(env(safe-area-inset-top,0px) + 20px)) 22px 0; background:#000; color:#fff; } .icy-hero span { display:flex; gap:22px; }
 .icy-sheet { position:relative; margin-top:-8px; padding:84px 7px 12px; background:var(--bg); border-radius:10px 10px 0 0; text-align:center; }
 .icy-avatar { position:absolute; left:calc(50% - 104px/2); top:-68px; } .icy .icy-avatar :is(img,i) { display:block; width:104px; height:104px; border-radius:50%; object-fit:cover; border:2px solid #fff; }
 .icy-name { color:var(--mute); } .icy-name input { color:var(--mute); }
