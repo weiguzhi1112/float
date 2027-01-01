@@ -4,7 +4,7 @@ import { kvGet, kvSet } from "./kv-db";
 export type Via = "macrodroid" | "join" | "automate" | "hamibot";
 export const VIA_LABEL: Record<Via, string> = { macrodroid: "MacroDroid", join: "Tasker + Join", automate: "Automate", hamibot: "Hamibot" };
 type Creds = Record<string, string>;
-export type MacroAction = { name: string; id: string; note?: string; via?: Via }; // 没写 via 的是以前的 MacroDroid 动作
+export type MacroAction = { name: string; id: string; note?: string; via?: Via; off?: boolean }; // 没写 via 的是以前的 MacroDroid 动作
 export type MacroSetting = { url: string; sessionId: string; actions: MacroAction[]; auto?: boolean; join?: Creds; automate?: Creds; hamibot?: Creds };
 
 const KEY = "macrodroid-v1";
@@ -56,7 +56,7 @@ export async function fireAction(s: MacroSetting, action: MacroAction, text = ""
     if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || "转发失败");
 }
 
-const readyActions = (s: MacroSetting) => s.actions.filter(a => viaReady(s, a.via));
+const readyActions = (s: MacroSetting) => s.actions.filter(a => !a.off && viaReady(s, a.via));
 const allowed = (s: MacroSetting, sessionId?: string) => !!sessionId && s.sessionId === sessionId && readyActions(s).length > 0;
 
 // 按顺序一步步发，中间等手机做完；某步发不出去就停下
@@ -69,7 +69,7 @@ function runSteps(setting: MacroSetting, steps: Step[], auto: boolean, onSent: (
         let notified = false;
         for (const step of steps) {
             try { await fireAction(setting, step, step.text); }
-            catch (e) { log(`${step.name}　发送失败`); throw e; }
+            catch (e) { log(`${step.name}　发送失败：${e instanceof Error ? e.message : String(e)}`); throw e; }
             log(`${step.name}　已发出`);
             // 一组动作只提示一次；被拒绝或没发出去就不提示
             if (!notified) { notified = true; onSent(); }
