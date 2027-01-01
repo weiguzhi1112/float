@@ -93,12 +93,13 @@ export function MemoirReplay({ startOf, total, isIncoming, lengthOf, onState, on
                 <div className={card}>
                     <b className="text-base">回忆录</b>
                     <label>回放最近 {playing} 条（从这轮开头起）<input type="range" className="w-full" min={1} max={total} value={count} onChange={e => setCount(Number(e.target.value))} /></label>
+                    <label className="flex gap-2 items-center">直接填条数<input type="number" inputMode="numeric" min={1} max={total} className="w-24 rounded bg-white/10 px-2 py-1" onChange={e => { const n = Math.floor(Number(e.target.value)); if (n >= 1) setCount(Math.min(n, total)); }} />/ 共 {total} 条</label>
                     <label>每条停顿 {pause.toFixed(1)} 秒<input type="range" className="w-full" min={0.3} max={8} step={0.1} value={pause} onChange={e => setPause(Number(e.target.value))} /></label>
                     <label className="flex gap-2"><input type="checkbox" checked={byLength} onChange={e => setByLength(e.target.checked)} />长消息多停一会儿</label>
                     {canCapture
                         ? <label className="flex gap-2"><input type="checkbox" checked={capture} onChange={e => setCapture(e.target.checked)} />请求录屏并保存视频</label>
                         : <p className="opacity-70">这台设备不支持网页内录屏。请先从下拉菜单打开系统录屏，再点开始。</p>}
-                    <p className="opacity-70">开始后点屏幕可暂停。往前还想多放，先在聊天里加载更早的消息。</p>
+                    <p className="opacity-70">开始后点屏幕可暂停。</p>
                     <button type="button" className={main} onClick={() => void start()}>开始（3 秒倒数）</button>
                     <button type="button" onClick={exit}>取消</button>
                 </div>

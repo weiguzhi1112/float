@@ -5771,7 +5771,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             {board && <ChatBoard sessionId={session.id} kind={board} onClose={() => setBoard(null)}
                 onReply={(text) => { setBoard(null); chatTextInputRef.current?.appendText(text); }} />}
             {showCabinet && <FileCabinet sessionId={session.id} characterId={session.isGroup ? undefined : session.contactId} charName={character?.name} userName={userIdentity?.name}
-                renderText={renderDisplayText} onClose={() => setShowCabinet(false)}
+                renderText={renderDisplayText} onChanged={syncMessagesFromStorage} onClose={() => setShowCabinet(false)}
                 onReply={(text) => { setShowCabinet(false); chatTextInputRef.current?.appendText(text); }} />}
             {/* 气泡预设与颜色；放在自定义 CSS 之前，让自定义 CSS 仍可覆盖 */}
             {bubbleCSS && chatSkin !== "off" && <style dangerouslySetInnerHTML={{ __html: bubbleCSS }} />}
@@ -6716,7 +6716,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                         setMemoir(state);
                         requestAnimationFrame(() => { const el = scrollRef.current; if (el) el.scrollTop = el.scrollHeight; });
                     }}
-                    onClose={() => setMemoirOpen(false)}
+                    onClose={() => { setMemoirOpen(false); visibleMessagesRef.current = []; syncMessagesFromStorage(); }}
                 />
             )}
             {selectionShot?.sessionId === session.id && wrapperRef.current && (
@@ -6896,7 +6896,16 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 <div className="chat-settings-layer absolute inset-0 z-50">
                     <ChatSettingsPanel
                         session={session}
-                        onMemoir={offlineMode ? undefined : () => { setShowSettings(false); setMemoirOpen(true); }}
+                        onMemoir={offlineMode ? undefined : () => {
+                            // 回忆录要能选到全部历史，先把整段记录载进来（默认只载最近 50 条）
+                            const all = loadChatMessages(session.id);
+                            visibleMessagesRef.current = all;
+                            hasMoreRef.current = false;
+                            setHasMore(false);
+                            setMessages(all);
+                            setShowSettings(false);
+                            setMemoirOpen(true);
+                        }}
                         onClose={() => {
                             setShowSettings(false);
                             // 设置页里可能换过头像
