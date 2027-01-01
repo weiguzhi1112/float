@@ -22,7 +22,43 @@ import {
 import { installChatPluginFromCode } from "@/lib/chat-plugin-loader";
 import { getChatPluginRuntime, isChatPluginSafeMode, setChatPluginSafeMode } from "@/lib/chat-plugin-runtime";
 import { ChatPluginSlot } from "@/components/chat/chat-plugin-slot";
+import { CHAR_PLUGIN_DRAFTS_EVENT, isCharPluginOn, loadCharPluginDrafts, removeCharPluginDraft, setCharPluginOn, type CharPluginDraft } from "@/lib/char-plugins";
 import { CHAT_PLUGIN_FULL_DOC } from "@/lib/chat-plugin-docs";
+
+function CharDrafts({ installed, onInstall }: { installed: InstalledChatPlugin[]; onInstall: (code: string) => Promise<void> }) {
+    const [drafts, setDrafts] = useState(() => loadCharPluginDrafts());
+    const [on, setOn] = useState(() => isCharPluginOn());
+    useEffect(() => {
+        const sync = () => setDrafts(loadCharPluginDrafts());
+        window.addEventListener(CHAR_PLUGIN_DRAFTS_EVENT, sync);
+        return () => window.removeEventListener(CHAR_PLUGIN_DRAFTS_EVENT, sync);
+    }, []);
+    const install = async (d: CharPluginDraft) => {
+        const id = d.code.match(/\bid\s*:\s*["'`]([^"'`]+)/)?.[1];
+        const same = installed.find(p => p.manifest.id === id);
+        if (same && !window.confirm(`会覆盖已安装的「${same.manifest.name}」，继续吗？`)) return;
+        await onInstall(d.code);
+    };
+    return (
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: 16 }}>
+            <label style={{ display: "flex", justifyContent: "space-between" }}>
+                允许角色写插件
+                <input type="checkbox" checked={on} onChange={e => { setCharPluginOn(e.target.checked); setOn(e.target.checked); }} />
+            </label>
+            {drafts.map(d => (
+                <div key={d.key} style={{ border: "1px solid var(--c-input)", borderRadius: 12, padding: 12 }}>
+                    <strong>{d.name}</strong> · {d.author} 写的
+                    {d.reason && <div style={{ opacity: 0.7 }}>{d.reason}</div>}
+                    <details><summary>查看代码</summary><pre style={{ overflowX: "auto", fontSize: 11 }}>{d.code}</pre></details>
+                    <div style={{ display: "flex", gap: 16, marginTop: 8 }}>
+                        <button type="button" onClick={() => void install(d)}>安装</button>
+                        <button type="button" onClick={() => removeCharPluginDraft(d.key)}>删除草稿</button>
+                    </div>
+                </div>
+            ))}
+        </div>
+    );
+}
 
 const INSTALL_WARNING = "插件将与应用本身拥有相同的能力（包括访问你的 API 配置与全部聊天数据）。只安装你信任来源的插件。确认安装吗？";
 
@@ -155,6 +191,7 @@ export function ChatPluginManager({ onBack }: { onBack: () => void }) {
 
     return (
         <PageShell title="扩展插件" onBack={onBack} className="absolute inset-0 z-[100]">
+            <CharDrafts installed={plugins} onInstall={handleInstall} />
             <div className="page-menu" style={{ paddingBottom: 40 }}>
 
                 {/* 安全模式 */}
