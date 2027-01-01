@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { liveQuery } from "dexie";
 import { ArrowLeft } from "lucide-react";
@@ -197,16 +197,33 @@ export function MediaView({ media, controls }: { media: Pick<TwMedia, "blob" | "
 
 export function Lightbox({ items, index, onClose }: { items: TwMedia[]; index: number; onClose: () => void }) {
     const [at, setAt] = useState(index);
+    const touch = useRef<{ x: number; y: number } | null>(null);
+    const swiped = useRef(false);
+    const step = (by: number) => setAt(i => (i + by + items.length) % items.length);
     // 挂到 App 根节点：留在可滚动的页面层里会被裁切，也会跟着滚动
     const host = document.querySelector(".tw-app");
     if (!host) return null;
     return createPortal(
         <div className="tw-lightbox" role="dialog" aria-modal="true" aria-label="查看媒体">
             <button type="button" className="tw-icon-btn" aria-label="关闭" onClick={onClose}><ArrowLeft size={22} /></button>
-            <div className="tw-lightbox-stage" onClick={() => items.length > 1 ? setAt((at + 1) % items.length) : onClose()}>
+            <div className="tw-lightbox-stage"
+                onTouchStart={e => {
+                    swiped.current = false;
+                    // 视频上的拖动留给进度条；双指缩放不算滑动
+                    touch.current = e.touches.length === 1 && (e.target as HTMLElement).tagName !== "VIDEO" ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+                }}
+                onTouchEnd={e => {
+                    const from = touch.current;
+                    touch.current = null;
+                    if (!from) return;
+                    const dx = e.changedTouches[0].clientX - from.x, dy = e.changedTouches[0].clientY - from.y;
+                    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) && items.length > 1) { swiped.current = true; step(dx < 0 ? 1 : -1); }
+                    else if (dy > 90 && dy > Math.abs(dx)) { swiped.current = true; onClose(); }
+                }}
+                onClick={() => { if (swiped.current) swiped.current = false; else if (items.length > 1) step(1); else onClose(); }}>
                 <MediaView key={items[at].id} media={items[at]} controls />
             </div>
-            {items.length > 1 && <p>{at + 1} / {items.length}，点按看下一张</p>}
+            {items.length > 1 && <p>{at + 1} / {items.length}，左右滑动切换</p>}
         </div>,
         host,
     );

@@ -231,7 +231,7 @@ export async function loadAlbum(accountId: string, limit: number): Promise<TwMed
     return rows.sort((a, b) => b.createdAt - a.createdAt || a.order - b.order);
 }
 
-export type ThreadData = { ancestors: TwPostView[]; missingParent: boolean; focus: TwPostView; replies: TwPostView[] };
+export type ThreadData = { ancestors: TwPostView[]; missingParent: boolean; focus: TwPostView; replies: TwPostView[]; nested: Record<string, TwPostView[]> };
 
 export async function loadThread(postId: string, viewerId: string): Promise<ThreadData | null> {
     const post = await db.posts.get(postId);
@@ -246,10 +246,25 @@ export async function loadThread(postId: string, viewerId: string): Promise<Thre
         cursor = parent.replyToId;
     }
     const replies = (await db.posts.where("replyToId").equals(postId).sortBy("createdAt")).filter(p => !quiet.has(p.authorId));
-    const views = await buildViews([...chain, post, ...replies], viewerId, hidden);
+    // 楼中楼：每层回复下面的后续对话，按时间排开
+    const under: TwPost[] = [];
+    const floorOf = new Map(replies.map(p => [p.id, p.id]));
+    for (let level = replies.map(p => p.id), depth = 0; level.length && depth < 6 && under.length < 200; depth++) {
+        const next = (await db.posts.where("replyToId").anyOf(level).toArray()).filter(p => !quiet.has(p.authorId));
+        next.forEach(p => floorOf.set(p.id, floorOf.get(p.replyToId!)!));
+        under.push(...next);
+        level = next.map(p => p.id);
+    }
+    under.sort((a, b) => a.createdAt - b.createdAt);
+    const views = await buildViews([...chain, post, ...replies, ...under], viewerId, hidden);
+    const nested: Record<string, TwPostView[]> = {};
+    for (const v of views) {
+        const floor = floorOf.get(v.post.id);
+        if (floor && floor !== v.post.id) (nested[floor] ??= []).push(v);
+    }
     const focus = views.find(v => v.post.id === postId);
     if (!focus) return null;
-    return { ancestors: views.slice(0, chain.length), missingParent, focus, replies: views.slice(chain.length + 1) };
+    return { ancestors: views.slice(0, chain.length), missingParent, focus, replies: views.slice(chain.length + 1, chain.length + 1 + replies.length), nested };
 }
 
 export async function loadBookmarks(accountId: string, limit: number): Promise<{ items: TwFeedItem[]; more: boolean }> {

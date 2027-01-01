@@ -180,4 +180,4 @@ export type TwAiSettings = { tasks?: Partial<Record<"daily" | "dm" | "birth", { 
 export type TwAiLog = { id: string; worldId: string; at: number; label: string; model: string; ms: number; input: number; output: number; ok: boolean; error?: string };
 export type TwEvent = { id: string; worldId: string; title: string; tag: string; summary: string; startAt: number; endAt: number };
 export const TW_DEFAULT_DAILY_CALLS = 30;
-export const TW_DEFAULT_NPC_TARGET = 10;
+export const TW_DEFAULT_NPC_TARGET = 24;

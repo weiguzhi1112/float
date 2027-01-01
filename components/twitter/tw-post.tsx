@@ -133,9 +133,9 @@ export function PostActions({ view }: { view: TwPostView }) {
     );
 }
 
-type PostCardProps = { view: TwPostView; repostedBy?: TwAccount; focus?: boolean; connect?: boolean; showPin?: boolean; hideReplyTo?: boolean; onDeleted?: () => void };
+type PostCardProps = { view: TwPostView; repostedBy?: TwAccount; focus?: boolean; connect?: boolean; showPin?: boolean; hideReplyTo?: boolean; onDeleted?: () => void; badge?: string };
 
-export function PostCard({ view, repostedBy, focus, connect, showPin, hideReplyTo, onDeleted }: PostCardProps) {
+export function PostCard({ view, repostedBy, focus, connect, showPin, hideReplyTo, onDeleted, badge }: PostCardProps) {
     const { push, openSheet, viewer } = useTw();
     const { post, author, signer } = view;
     const openProfile = stop(() => push({ page: "profile", id: author.id }));
@@ -174,7 +174,7 @@ export function PostCard({ view, repostedBy, focus, connect, showPin, hideReplyT
             <div className="tw-post-row">
                 <button type="button" className="tw-post-face" aria-label={`${author.name} 的主页`} onClick={openProfile}><Avatar account={author} /></button>
                 <div className="tw-post-main">
-                    <div className="tw-byline"><button type="button" onClick={openProfile}><b>{author.name}</b></button><span>@{author.handle}</span><button type="button" className="tw-when" aria-label={`打开推文，${fullTime(post.createdAt)}`}>{shortTime(post.createdAt)}</button>{menu}</div>
+                    <div className="tw-byline"><button type="button" onClick={openProfile}><b>{author.name}</b></button>{badge && <i className="tw-badge">{badge}</i>}<span>@{author.handle}</span><button type="button" className="tw-when" aria-label={`打开推文，${fullTime(post.createdAt)}`}>{shortTime(post.createdAt)}</button>{menu}</div>
                     {body}
                     <PostActions view={view} />
                 </div>

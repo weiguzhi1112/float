@@ -67,7 +67,7 @@ export function AiPage() {
                 <span><b>让大家自己活动</b><small>Float 打开时，Char 和 NPC 会自己刷推、发言和互动</small></span><i />
             </button>
             {slider("dailyCalls", "每天最多调用 AI", 100, 5, "次", `今天已用 ${used} 次。其中约三成会留给回应你。`)}
-            {slider("npcTarget", "NPC 人数", 30, 1, "人", "先来几位，之后每天陆续增加，直到这个数。")}
+            {slider("npcTarget", "NPC 人数", 50, 1, "人", "先来几位，之后每天陆续增加，直到这个数。")}
             <p className="tw-hint">{api ? `使用 ${api.name || api.provider} 的 ${api.defaultModel}，跟随角色在 Float 里的 API 绑定。` : "还没有可用的 AI 接口。请先到 Float 的「设置」里配置 API，大家才能活动。"}</p>
             {state.lastError && <p className="tw-hint tw-form-error" role="alert">上次调用失败：{state.lastError.slice(0, 160)}</p>}
             <div className="tw-pad"><button type="button" className="tw-btn is-wide" disabled={busy || !api || used >= state.dailyCalls} onClick={() => void nudge()}>{busy ? "他们正在刷推" : used >= state.dailyCalls ? "今天的次数已用完" : "现在活动一轮（用 1 次）"}</button></div>

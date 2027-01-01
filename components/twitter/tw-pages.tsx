@@ -2,14 +2,14 @@
 
 import { WorldNews } from "./tw-world-news";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Camera, ChevronDown, IdCard, MoreHorizontal, Search, Trash2, X } from "lucide-react";
 import { AS_USER, deleteDraft, setFollow, updateProfile } from "@/lib/twitter-service";
 import {
     loadAlbum, loadBookmarks, loadDrafts, loadFeed, loadPeople, loadProfile, loadProfileFeed, loadThread, loadTrends, searchWorld, suggestAccounts,
     type FeedTab, type PeopleKind, type PersonRow, type ProfileTab,
 } from "@/lib/twitter-queries";
-import type { TwAccount, TwMedia } from "@/lib/twitter-types";
+import type { TwAccount, TwMedia, TwPostView } from "@/lib/twitter-types";
 import { Feed, GonePost, PostCard, PostText, RelationItems } from "./tw-post";
 import { Avatar, count, cropToDataUrl, Empty, Lightbox, LoadError, MediaView, PageHeader, SheetItem, shortTime, Skeleton, Tabs, useLive, useTw } from "./tw-ui";
 import { RefreshBar } from "./tw-lore";
@@ -46,6 +46,11 @@ export function PersonLine({ row, action = true }: { row: PersonRow; action?: bo
 export function HomePage({ onMenu, onWorlds }: { onMenu: () => void; onWorlds: () => void }) {
     const { world, viewer, exit, compose, accounts } = useTw();
     const [tab, setTab] = useState<FeedTab>("following");
+    const top = useRef<HTMLElement>(null);
+    const pickTab = (next: FeedTab) => {
+        if (next === tab) top.current?.closest(".tw-layer")?.scrollTo({ top: 0, behavior: "smooth" });
+        setTab(next);
+    };
     const empty = {
         following: <Empty title="时间线还很安静" text="这里会显示你和你关注的人发布的推文。先写下这个世界的第一条吧。" action={<button type="button" className="tw-btn" onClick={() => compose()}>写第一条</button>} />,
         foryou: <Empty title="还没有可以推荐的内容" text="推荐按真实的点赞、回复和转发排序，有人发推后就会出现。" />,
@@ -53,13 +58,13 @@ export function HomePage({ onMenu, onWorlds }: { onMenu: () => void; onWorlds: (
     };
     return (
         <>
-            <header className="tw-header">
+            <header className="tw-header" ref={top}>
                 <button type="button" className="tw-avatar-btn" aria-label="打开菜单" onClick={onMenu}><Avatar account={viewer} size={32} /></button>
                 <button type="button" className="tw-world-switch" onClick={onWorlds}><b>{world.name}</b><ChevronDown size={16} /></button>
                 <button type="button" className="tw-icon-btn" aria-label="关闭 Twitter，回到桌面" onClick={exit}><X size={21} /></button>
             </header>
+            <Tabs<FeedTab> items={[["following", "关注"], ["foryou", "推荐"], ["couple", "情侣"]]} value={tab} onChange={pickTab} />
             <WorldNews />
-            <Tabs<FeedTab> items={[["following", "关注"], ["foryou", "推荐"], ["couple", "情侣"]]} value={tab} onChange={setTab} />
             <RefreshBar />
             <Feed key={`${tab}:${viewer.id}`} load={limit => loadFeed(world, viewer.id, tab, limit)} deps={[world.id, viewer.id, tab]} empty={empty[tab]} />
         </>
@@ -130,11 +135,40 @@ export function SearchPage({ q }: { q: string }) {
 
 // ── 推文详情 ──
 
+function SubReplies({ items, op }: { items: TwPostView[]; op: string }) {
+    const { push, compose } = useTw();
+    const [all, setAll] = useState(false);
+    if (!items.length) return null;
+    return (
+        <div className="tw-sub">
+            {(all ? items : items.slice(0, 3)).map(v => (
+                <div key={v.post.id} className="tw-sub-row" onClick={() => push({ page: "thread", id: v.post.id })}>
+                    <p>
+                        <button type="button" onClick={e => { e.stopPropagation(); push({ page: "profile", id: v.author.id }); }}><b>{v.author.name}</b></button>
+                        {v.author.id === op && <i className="tw-badge">楼主</i>}
+                        {v.replyTo?.handle && <small> 回复 @{v.replyTo.handle}</small>}：
+                        <PostText text={v.post.text || "[图片或投票]"} />
+                    </p>
+                    <button type="button" className="tw-sub-reply" onClick={e => { e.stopPropagation(); compose({ replyToId: v.post.id }); }}>回复</button>
+                </div>
+            ))}
+            {items.length > 3 && <button type="button" className="tw-link" onClick={() => setAll(!all)}>{all ? "收起" : `展开其余 ${items.length - 3} 条回复`}</button>}
+        </div>
+    );
+}
+
 export function ThreadPage({ id }: { id: string }) {
     const { world, accounts, viewer, back, compose, toast } = useTw();
     const [buzzing, setBuzzing] = useState(false);
     const buzz = async () => { setBuzzing(true); await runBuzz(world, id, toast); setBuzzing(false); };
     const { data, error, retry } = useLive(() => loadThread(id, viewer.id), [id, viewer.id]);
+    const [order, setOrder] = useState<"floor" | "hot" | "op">("floor");
+    const op = data?.focus.post.authorId;
+    const heat = (v: TwPostView) => v.likes + v.reposts * 2 + (data?.nested[v.post.id]?.length ?? 0) * 2;
+    // 楼层号按发布先后固定，换排序也不变
+    let floors = (data?.replies ?? []).map((view, i) => ({ view, no: i + 1 }));
+    if (order === "hot") floors = [...floors].sort((a, b) => heat(b.view) - heat(a.view));
+    if (order === "op") floors = floors.filter(f => f.view.post.authorId === op || data?.nested[f.view.post.id]?.some(v => v.post.authorId === op));
     return (
         <>
             <PageHeader title="推文" onBack={back} />
@@ -146,8 +180,14 @@ export function ThreadPage({ id }: { id: string }) {
                     {(data.focus.post.authorId === accounts.user.id || data.focus.post.authorId === accounts.couple.id) &&
                         <button type="button" className="tw-btn is-ghost tw-load" disabled={buzzing} onClick={() => void buzz()}>{buzzing ? "大家正在赶来" : "来一波互动"}</button>}
                     <button type="button" className="tw-replybar" onClick={() => compose({ replyToId: id })}><Avatar account={viewer} size={32} /><span>写下你的回复</span></button>
-                    {data.replies.map(v => <PostCard key={v.post.id} view={v} hideReplyTo />)}
-                    {!data.replies.length && <p className="tw-end">还没有回复</p>}
+                    {data.replies.length > 0 && <Tabs<"floor" | "hot" | "op"> items={[["floor", "按楼层"], ["hot", "最热"], ["op", "只看楼主"]]} value={order} onChange={setOrder} />}
+                    {floors.map(({ view, no }) => (
+                        <div key={view.post.id} className="tw-floor">
+                            <PostCard view={view} hideReplyTo badge={view.post.authorId === op ? `${no}楼 · 楼主` : `${no}楼`} />
+                            <SubReplies items={data.nested[view.post.id] ?? []} op={op!} />
+                        </div>
+                    ))}
+                    {!floors.length && <p className="tw-end">{data.replies.length ? "楼主还没有回过帖" : "还没有回复"}</p>}
                 </>
             )}
         </>

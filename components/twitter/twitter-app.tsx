@@ -94,6 +94,7 @@ function WorldShell({ world, prefs, update, onClose }: { world: TwWorld; prefs: 
     if (!ctx) return <div className="tw-layer"><header className="tw-header" /><Skeleton /></div>;
 
     const openTab = (next: Tab) => {
+        layers.current[tab]?.parentElement?.removeAttribute("data-compact");
         if (next === tab) layers.current[next]?.scrollTo({ top: 0, behavior: "smooth" });
         setTab(next);
         setVisited(v => v.includes(next) ? v : [...v, next]);
@@ -134,7 +135,15 @@ function WorldShell({ world, prefs, update, onClose }: { world: TwWorld; prefs: 
         <TwContext.Provider value={ctx}>
             <div className="tw-root" inert={Boolean(composer || drawer || sheet)}>
                 {visited.map(id => (
-                    <div key={id} className="tw-layer has-nav" hidden={id !== tab || undefined} inert={stack.length > 0} ref={el => { layers.current[id] = el; }}>
+                    <div key={id} className="tw-layer has-nav" hidden={id !== tab || undefined} inert={stack.length > 0} ref={el => { layers.current[id] = el; }}
+                        onScroll={e => {
+                            // 下滑收起顶栏和底栏，上滑或回到顶部时再出现
+                            const el = e.currentTarget;
+                            const y = el.scrollTop, moved = y - Number(el.dataset.y ?? 0);
+                            if (Math.abs(moved) < 8 && y > 80) return;
+                            el.dataset.y = String(y);
+                            el.parentElement?.toggleAttribute("data-compact", moved > 0 && y > 80);
+                        }}>
                         {id === "home" && <HomePage onMenu={() => setDrawer(true)} onWorlds={() => setSheet(<WorldSheet />)} />}
                         {id === "explore" && <ExplorePage />}
                         {id === "notifications" && <NotificationsPage root />}

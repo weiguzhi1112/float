@@ -2,6 +2,7 @@
 
 // 首页顶部：离线摘要与世界事件。所有数字都从本地数据库里的真实记录算出来。
 import { twitterDb as db } from "@/lib/twitter-db";
+import { Bell, Inbox, Mail, Newspaper, X } from "lucide-react";
 import { loadNotices } from "@/lib/twitter-notifications";
 import { eventPhase } from "@/lib/twitter-world";
 import { useLive, useTw } from "./tw-ui";
@@ -43,26 +44,38 @@ export function WorldNews() {
     if (error) return <button type="button" className="tw-trend" onClick={retry}>世界动态读取失败，点这里重试</button>;
     if (!data) return null;
     const { away, recent } = data;
+    const links = [
+        { page: "notifications", label: "通知", Icon: Bell, n: unread?.notices },
+        { page: "messages", label: "私信", Icon: Mail, n: unread?.dms },
+        { page: "daily", label: "日报", Icon: Newspaper, n: 0 },
+        { page: "submissions", label: "投稿箱", Icon: Inbox, n: unread?.pending },
+    ] as const;
     return (
         <>
-            <button type="button" className="tw-trend" onClick={() => push({ page: "notifications" })}><b>通知{unread?.notices ? `（${unread.notices} 条新的）` : ""}</b></button>
-            <button type="button" className="tw-trend" onClick={() => push({ page: "messages" })}><b>私信{unread?.dms ? `（${unread.dms} 条未读）` : ""}</b></button>
-            <button type="button" className="tw-trend" onClick={() => push({ page: "daily" })}><b>世界日报</b></button>
-            <button type="button" className="tw-trend" onClick={() => push({ page: "submissions" })}><b>投稿箱{unread?.pending ? `（${unread.pending} 条待审批）` : ""}</b></button>
+            <div className="tw-shortcuts">
+                {links.map(({ page, label, Icon, n }) => (
+                    <button type="button" key={page} onClick={() => push({ page })}>
+                        <span><Icon size={20} />{n ? <i aria-label={`${n} 条`}>{n > 99 ? "99+" : n}</i> : null}</span>{label}
+                    </button>
+                ))}
+            </div>
             {away && (
-                <button type="button" className="tw-trend" onClick={() => void db.agentState.where("worldId").equals(world.id).modify(s => { delete s.awayFrom; })}>
-                    <b>你离开的这段时间</b>
-                    <small>{away.posts} 条新推文 · Char 发了 {away.char} 条 · {away.replies} 条回复你 · {away.followers} 位新粉丝</small>
-                    <small>点一下收起</small>
+                <button type="button" className="tw-away" onClick={() => void db.agentState.where("worldId").equals(world.id).modify(s => { delete s.awayFrom; })}>
+                    <span><b>你离开的这段时间</b><small>{away.posts} 条新推文 · Char 发了 {away.char} 条 · {away.replies} 条回复你 · {away.followers} 位新粉丝</small></span>
+                    <X size={16} aria-label="收起" />
                 </button>
             )}
-            {recent.map(({ event, phase, posts, people }) => (
-                <button type="button" className="tw-trend" key={event.id} onClick={() => push({ page: "search", q: `#${event.tag}` })}>
-                    <small>世界事件 · {phase}</small>
-                    <b>{event.title}</b>
-                    <small>{event.summary}（{people} 人参与，{posts} 条）</small>
-                </button>
-            ))}
+            {recent.length > 0 && (
+                <div className="tw-events">
+                    {recent.map(({ event, phase, posts, people }) => (
+                        <button type="button" key={event.id} onClick={() => push({ page: "search", q: `#${event.tag}` })}>
+                            <small>{phase} · {people} 人 · {posts} 条</small>
+                            <b>{event.title}</b>
+                            <small>{event.summary}</small>
+                        </button>
+                    ))}
+                </div>
+            )}
         </>
     );
 }

@@ -25,7 +25,7 @@ export type EngineDeps = {
 };
 
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
-const MAX_ACTIVE_NPCS = 12;
+const MAX_ACTIVE_NPCS = 36;
 const MEMORY_CAP = 150;
 const DAILY_TEXTS = { char: 14, npc: 7 };
 /** 额度的这一部分留给回应 User，不被日常活动用光 */
@@ -53,7 +53,7 @@ export async function updateAgentSettings(worldId: string, patch: Partial<Pick<T
     await ensureState(worldId);
     const clean = { ...patch };
     if (clean.dailyCalls !== undefined) clean.dailyCalls = Math.min(200, Math.max(0, Math.round(clean.dailyCalls)));
-    if (clean.npcTarget !== undefined) clean.npcTarget = Math.min(30, Math.max(0, Math.round(clean.npcTarget)));
+    if (clean.npcTarget !== undefined) clean.npcTarget = Math.min(50, Math.max(0, Math.round(clean.npcTarget)));
     await db.agentState.update(worldId, { ...clean, failStreak: 0 });
 }
 
@@ -244,9 +244,11 @@ async function buildPool(world: TwWorld, agents: TwAgent[], fresh: TwPost[], now
     const chosen = new Map<string, TwPost>();
     const add = (p?: TwPost) => { if (p && !hidden.has(p.authorId)) chosen.set(p.id, p); };
     for (const p of [...fresh.slice(0, 5), ...waiting.slice(0, 6)]) { add(p.replyToId ? byId.get(p.replyToId) ?? await db.posts.get(p.replyToId) : undefined); add(p); }
+    // 带上最近的楼中对话，角色才能接别人的话、盖起楼来
+    for (const p of visible.filter(p => p.replyToId && byId.has(p.replyToId)).slice(0, 8)) { add(byId.get(p.replyToId!)); add(p); }
     const views = await buildViews(visible.filter(p => !p.replyToId), ids[0], hidden);
     views.sort((a, b) => heatScore(b, now) - heatScore(a, now));
-    for (const v of views) { if (chosen.size >= 18) break; add(v.post); }
+    for (const v of views) { if (chosen.size >= 26) break; add(v.post); }
     const final = await buildViews([...chosen.values()].sort((a, b) => a.createdAt - b.createdAt), ids[0], hidden);
     return final.map((view, i) => ({ alias: `p${i + 1}`, view, note: freshIds.has(view.post.id) ? "新" : undefined }));
 }
@@ -266,7 +268,7 @@ export async function planTurn(state: TwAgentState, opts: { foreground: boolean;
     }
     const npcs = (await db.agents.where("worldId").equals(state.worldId).toArray()).filter(a => a.kind === "npc" && a.status !== "archived");
     if (state.dirtyAt && now - state.dirtyAt >= 15_000) return { kind: "react" };
-    if (npcs.length < state.npcTarget && (!npcs.length || now - state.lastBirthAt > 20 * HOUR)) return { kind: "birth", count: Math.min(npcs.length ? 2 : 6, state.npcTarget - npcs.length) };
+    if (npcs.length < state.npcTarget && (!npcs.length || now - state.lastBirthAt > 3 * HOUR)) return { kind: "birth", count: Math.min(npcs.length ? 4 : 8, state.npcTarget - npcs.length) };
     if (!opts.force) {
         if (used >= state.dailyCalls * (1 - REACTION_RESERVE)) return null;
         if (now - state.lastTurnAt < (opts.foreground ? 6 : 30) * MIN) return null;
@@ -281,12 +283,12 @@ async function runTurn(world: TwWorld, state: TwAgentState, kind: Exclude<TurnKi
         ? (await db.posts.where("[worldId+createdAt]").between(...between(world.id, state.dirtyAt! - MIN)).reverse().toArray()).filter(p => p.authorId === world.userAccountId || (p.authorId === world.coupleAccountId && p.signedBy === world.userAccountId))
         : [];
     let cast: TwAgent[];
-    if (kind === "char") cast = [char];
-    else if (kind === "npc") cast = weightedPick(npcs, 4, now);
+    if (kind === "char") cast = [char, ...weightedPick(npcs, 4, now)];
+    else if (kind === "npc") cast = weightedPick(npcs, 7, now);
     else {
         const addressed = await addressedBy(world, fresh);
-        const direct = npcs.filter(a => addressed.has(a.accountId)).slice(0, 3);
-        cast = [char, ...direct, ...weightedPick(npcs.filter(a => !direct.includes(a)), Math.max(0, 3 - direct.length), now)];
+        const direct = npcs.filter(a => addressed.has(a.accountId)).slice(0, 4);
+        cast = [char, ...direct, ...weightedPick(npcs.filter(a => !direct.includes(a)), Math.max(0, 5 - direct.length), now)];
     }
     const participants = (await Promise.all(cast.map(buildParticipant))).filter((p): p is Participant => Boolean(p));
     const [user, couple] = await db.accounts.bulkGet([world.userAccountId, world.coupleAccountId]);
@@ -300,7 +302,7 @@ async function runTurn(world: TwWorld, state: TwAgentState, kind: Exclude<TurnKi
     const rows = await db.members.where("worldId").equals(world.id).toArray();
     const handles = new Map(participants.map(p => [p.account.id, `@${p.account.handle}`]));
     const circles = communities.length ? `# 社区\n${communities.slice(0, 8).map(c => `「${c.name}」${c.about}${c.rules ? `（规则：${c.rules}）` : ""} 本轮已加入：${rows.filter(r => r.communityId === c.id).flatMap(r => handles.get(r.accountId) ?? []).join(" ") || "无"}`).join("\n")}\n兴趣相符的人可以用 {"type":"join","community":"社区名"} 加入；已加入的人发 post 时可带 "community":"社区名"，须遵守规则。` : "";
-    const text = await deps.llm(buildTurnMessages({ world: [eventPrompt(active, canStart, now), circles, cast.length === 1 && cast[0] === char ? `如果有想单独对 @${user.handle} 说的话，可以用 {"type":"dm","text":""} 发一条私信，多数时候不需要。` : ""].filter(Boolean).join("\n\n"), participants, pool, char: charSource ?? { persona: "" }, user, couple, now, reacting: kind === "react" }), "Twitter 角色行为", 6000);
+    const text = await deps.llm(buildTurnMessages({ world: [eventPrompt(active, canStart, now), circles, cast[0] === char ? `只有 @${participants[0].account.handle}：如果有想单独对 @${user.handle} 说的话，可以用 {"type":"dm","text":""} 发一条私信，多数时候不需要。` : ""].filter(Boolean).join("\n\n"), participants, pool, char: charSource ?? { persona: "" }, user, couple, now, reacting: kind === "react" }), "Twitter 角色行为", 6000);
     const decisions = parseDecisions(text);
     if (!decisions) throw new TwitterError("模型没有按格式返回决定");
 
