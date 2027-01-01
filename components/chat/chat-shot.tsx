@@ -8,7 +8,7 @@ import { loadChatMessages, loadChatSessions, type ChatMessage, type ChatSession 
 import { formatChatUiTime } from "@/lib/chat-time";
 import { domToPng } from "@/lib/dom-to-png";
 import { downloadFile } from "@/lib/download-utils";
-import { buildShotDoc, type ShotHead } from "@/lib/chat-shot-doc";
+import { buildShotDoc, freezeFrame, type ShotHead } from "@/lib/chat-shot-doc";
 import { parseAIResponse } from "@/lib/rich-message-parser";
 import { ChatFallbackAvatar } from "./chat-fallback-avatar";
 import "./chat-shot.css";
@@ -186,6 +186,19 @@ function ShotRows({ shot, createdAt, renderMessage }: { shot: Shot; createdAt: s
     </>);
 }
 
+/** 长图里壁纸仍按一屏大小铺开往下接，不然 cover 会把它放大到整张长图那么高 */
+async function tileWallpaper(page: HTMLElement, width: number, height: number) {
+    const url = page.ownerDocument.defaultView?.getComputedStyle(page).backgroundImage.match(/^url\("(.*)"\)$/)?.[1];
+    if (!url) return;
+    const image = new Image();
+    image.src = url;
+    try { await image.decode(); } catch { return; }
+    const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
+    page.style.setProperty("background-size", `${image.naturalWidth * scale}px ${image.naturalHeight * scale}px`, "important");
+    page.style.setProperty("background-position", "center top", "important");
+    page.style.setProperty("background-repeat", "repeat-y", "important");
+}
+
 /** 按手机实际尺寸排版，再整体缩放；记录太长时拉成长截图 */
 function Screen({ html, width, height, maxWidth, maxHeight, onReady }: {
     html: string; width: number; height: number; maxWidth: number; maxHeight?: number;
@@ -194,12 +207,13 @@ function Screen({ html, width, height, maxWidth, maxHeight, onReady }: {
     const ref = useRef<HTMLIFrameElement>(null);
     const [full, setFull] = useState(height);
     const scale = Math.min(maxWidth / width, maxHeight ? maxHeight / full : 1, 1);
-    const loaded = () => {
+    const loaded = async () => {
         const page = ref.current?.contentDocument?.querySelector<HTMLElement>(".chat-room-wrapper");
         const body = page?.querySelector<HTMLElement>(":scope > .page-body");
         if (!page || !body) return;
         const next = height + Math.max(0, body.scrollHeight - body.clientHeight);
         setFull(next);
+        if (next > height) await tileWallpaper(page, width, height);
         // 等 iframe 按新高度排版后再交出去
         window.setTimeout(() => onReady?.(page), 100);
     };
@@ -319,7 +333,9 @@ export function collectShotRows(room: HTMLElement, ids: string[]): string {
     const picked = all.map((el, i) => ({ el, i })).filter(({ el }) => wanted.has(el.id));
     return picked.map(({ el, i }, n) => {
         const holder = el.parentElement!.cloneNode(true) as HTMLElement;
-        holder.querySelectorAll(".chat-multi-select-check, [data-reasoning-row]").forEach(x => x.remove());
+        const frames = el.parentElement!.querySelectorAll("iframe");
+        holder.querySelectorAll("iframe").forEach((copy, k) => freezeFrame(frames[k], copy));
+        holder.querySelectorAll(".chat-multi-select-check, [data-reasoning-row], .chat-html-inline-expand").forEach(x => x.remove());
         const row = holder.querySelector<HTMLElement>(".chat-msg-wrapper[id]")!;
         for (const attr of ["data-multi-select", "data-selected", "data-active", "data-highlight"]) row.removeAttribute(attr);
         // 跳着选时，气泡的连续样式和尾巴要按截图里的前后关系重算

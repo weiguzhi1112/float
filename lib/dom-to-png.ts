@@ -47,6 +47,51 @@ async function cssText(style: CSSStyleDeclaration, cache: Map<string, Promise<st
     return out;
 }
 
+/** 用到的自定义字体要内嵌进 SVG，否则导出的图会退回系统默认字体 */
+async function fontRules(doc: Document, families: Set<string>, text: string, cache: Map<string, Promise<string>>): Promise<string> {
+    const codes = [...new Set(text)].map(c => c.codePointAt(0)!);
+    const covers = (range: string) => !range || range.split(",").some(part => {
+        const [from, to] = part.trim().replace(/^u\+/i, "").split("-");
+        const low = parseInt(from.replace(/\?/g, "0"), 16);
+        const high = parseInt(to || from.replace(/\?/g, "f"), 16);
+        return codes.some(code => code >= low && code <= high);
+    });
+    const faces: { css: string; base: string }[] = [];
+    const walk = async (rules: CSSRuleList, base: string) => {
+        for (const rule of [...rules]) {
+            if (rule.cssText.startsWith("@font-face")) faces.push({ css: rule.cssText, base });
+            else if ("styleSheet" in rule) await read((rule as CSSImportRule).styleSheet);
+            else if ("cssRules" in rule) await walk((rule as CSSGroupingRule).cssRules, base);
+        }
+    };
+    const read = async (sheet: CSSStyleSheet | null) => {
+        if (!sheet) return;
+        const base = sheet.href || doc.baseURI;
+        try { await walk(sheet.cssRules, base); }
+        catch {
+            // 跨域样式表（网络字体）读不到规则，改为下载原文
+            const css = sheet.href ? await fetch(sheet.href).then(r => r.ok ? r.text() : "").catch(() => "") : "";
+            for (const face of css.match(/@font-face\s*\{[^}]*\}/g) ?? []) faces.push({ css: face, base });
+        }
+    };
+    for (const sheet of [...doc.styleSheets]) await read(sheet);
+
+    let out = "";
+    for (const { css, base } of faces) {
+        const family = css.match(/font-family\s*:\s*([^;}]+)/i)?.[1].trim().replace(/^["']|["']$/g, "").toLowerCase();
+        if (!family || !families.has(family) || !covers(css.match(/unicode-range\s*:\s*([^;}]+)/i)?.[1] ?? "")) continue;
+        const src = css.match(/url\((["']?)(.*?)\1\)/);
+        if (!src) continue;
+        let url = src[2];
+        try { url = new URL(url, base).href; } catch { continue; }
+        const data = await toDataUrl(url, cache);
+        if (data === BLANK) continue;
+        // 只留内嵌的这一个来源
+        out += css.replace(/src\s*:(?:[^;}"']|"[^"]*"|'[^']*')+;?/gi, "").replace(/\}\s*$/, `;src:url("${data}");}`);
+    }
+    return out;
+}
+
 /** node 必须已经在文档里（样式是现场量出来的） */
 export async function domToPng(node: HTMLElement): Promise<Blob> {
     const doc = node.ownerDocument;
@@ -58,16 +103,40 @@ export async function domToPng(node: HTMLElement): Promise<Blob> {
     const sources = [node, ...node.querySelectorAll<HTMLElement>("*")];
     const copies = [clone, ...clone.querySelectorAll<HTMLElement>("*")];
     let pseudoRules = "";
+    const families = new Set<string>();
+    const addFamilies = (style: CSSStyleDeclaration) => {
+        for (const name of style.fontFamily.split(",")) families.add(name.trim().replace(/^["']|["']$/g, "").toLowerCase());
+    };
 
     for (let i = 0; i < sources.length; i += 1) {
         const source = sources[i];
         let copy = copies[i];
-        const css = await cssText(view.getComputedStyle(source), cache);
+        const computed = view.getComputedStyle(source);
+        addFamilies(computed);
+        const css = await cssText(computed, cache);
+        let frameShot: { box: HTMLElement; extra: string } | null = null;
         if (/^(iframe|video|canvas|audio)$/i.test(source.localName)) {
             // 这些内容拍不进图里，留一个同样大小的空位
             const box = doc.createElement("div");
             copy.replaceWith(box);
             copy = box;
+            // 读得到内容的网页卡片单独拍一张，贴回原位置
+            const body = source.localName === "iframe" ? (source as HTMLIFrameElement).contentDocument?.body : null;
+            if (body) {
+                try {
+                    const rect = body.getBoundingClientRect();
+                    const inner = URL.createObjectURL(await domToPng(body));
+                    const image = doc.createElement("img");
+                    image.setAttribute("src", await toDataUrl(inner, cache));
+                    URL.revokeObjectURL(inner);
+                    image.setAttribute("style", `display:block;margin:0;width:${rect.width}px;height:${rect.height}px;transform:translate(${rect.left}px,${rect.top}px)`);
+                    box.append(image);
+                    const win = body.ownerDocument.defaultView!;
+                    const colors = [body, body.ownerDocument.documentElement].map(el => win.getComputedStyle(el).backgroundColor);
+                    const color = colors.find(c => c !== "rgba(0, 0, 0, 0)" && c !== "transparent");
+                    frameShot = { box, extra: `overflow:hidden;${color ? `background-color:${color};` : ""}` };
+                } catch (err) { console.warn("[dom-to-png] frame skipped", err); }
+            }
         }
         if (copy.localName === "img") {
             const image = copy as HTMLImageElement;
@@ -77,7 +146,7 @@ export async function domToPng(node: HTMLElement): Promise<Blob> {
             image.src = src ? await toDataUrl(src, cache) : BLANK;
         }
         copy.removeAttribute("class");
-        copy.setAttribute("style", css);
+        copy.setAttribute("style", css + (frameShot?.extra ?? ""));
         // 输入框占位文字的颜色和字重也是伪元素，单独带上
         if (source.hasAttribute("placeholder")) {
             copy.setAttribute("data-png", String(i));
@@ -87,6 +156,7 @@ export async function domToPng(node: HTMLElement): Promise<Blob> {
             const style = view.getComputedStyle(source, pseudo);
             const content = style.getPropertyValue("content");
             if (!content || content === "none" || content === "normal") continue;
+            addFamilies(style);
             copy.setAttribute("data-png", String(i));
             pseudoRules += `[data-png="${i}"]${pseudo}{content:${content};${await cssText(style, cache)}}`;
         }
@@ -97,18 +167,22 @@ export async function domToPng(node: HTMLElement): Promise<Blob> {
     clone.style.margin = "0";
 
     const styleEl = document.createElement("style");
-    styleEl.textContent = pseudoRules;
     clone.prepend(styleEl);
-    const xhtml = new XMLSerializer().serializeToString(clone);
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">`
-        + `<foreignObject x="0" y="0" width="100%" height="100%">${xhtml}</foreignObject></svg>`;
-
+    const text = (node.textContent || "") + pseudoRules;
+    const fonts = await fontRules(doc, families, text, cache).catch(() => "");
     const img = new Image();
-    await new Promise<void>((resolve, reject) => {
+    const render = (css: string) => new Promise<void>((resolve, reject) => {
+        styleEl.textContent = css;
+        const xhtml = new XMLSerializer().serializeToString(clone);
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">`
+            + `<foreignObject x="0" y="0" width="100%" height="100%">${xhtml}</foreignObject></svg>`;
         img.onload = () => resolve();
         img.onerror = () => reject(new Error("截图渲染失败"));
         img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
     });
+    // 字体太大导致渲染失败时，退回不带字体，至少能出图
+    try { await render(fonts + pseudoRules); }
+    catch (err) { if (!fonts) throw err; await render(pseudoRules); }
 
     // 手机浏览器画布有面积上限，长截图自动降一点清晰度
     const scale = Math.min(3, Math.sqrt(12_000_000 / (width * height)));

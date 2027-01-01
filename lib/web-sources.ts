@@ -9,6 +9,7 @@ export const SEARCH_PROVIDERS = [
     { id: "brave", name: "Brave Search", needsKey: true },
     { id: "exa", name: "Exa", needsKey: true },
     { id: "searxng", name: "SearXNG（自建，免 key）", needsKey: false },
+    { id: "bing", name: "必应（免 key）", needsKey: false },
 ] as const;
 export const READER_PROVIDERS = [
     { id: "jina", name: "Jina Reader（免 key）", needsKey: false },
@@ -45,6 +46,20 @@ const hits = (list: Raw[] | undefined, title: string, url: string, ...snippet: s
     (list ?? []).map(r => ({ title: String(r[title] ?? ""), url: String(r[url] ?? ""), snippet: String(snippet.map(k => r[k]).find(Boolean) ?? "").slice(0, 600) }))
         .filter(r => r.url).slice(0, 6);
 
+/** 必应的 RSS 结果，不用 key。放在最后兜底 */
+async function searchBing(q: string, signal?: AbortSignal): Promise<SearchHit[]> {
+    const timeout = AbortSignal.timeout(20_000);
+    const res = await sendRequest(`https://www.bing.com/search?format=rss&q=${q}`, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+    if (!res.ok) throw new Error(`返回 ${res.status}`);
+    const plain = (s = "") => s.replace(/^<!\[CDATA\[|\]\]>$/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"')
+        .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&apos;/g, "'").replace(/&amp;/g, "&").replace(/<[^>]*>/g, "").trim();
+    const list = [...(await res.text()).matchAll(/<item>([\s\S]*?)<\/item>/g)].map(([, item]) => {
+        const field = (name: string) => plain(item.match(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`))?.[1]);
+        return { title: field("title"), url: field("link"), snippet: field("description").slice(0, 600) };
+    });
+    return list.filter(r => /^https?:/.test(r.url)).slice(0, 6);
+}
+
 async function searchOnce(id: SearchProvider, query: string, source: WebSource, signal?: AbortSignal): Promise<SearchHit[]> {
     const key = source.keys[id as KeyName]?.trim() ?? "";
     const q = encodeURIComponent(query);
@@ -68,6 +83,7 @@ async function searchOnce(id: SearchProvider, query: string, source: WebSource, 
         const data = await json("https://api.exa.ai/search", { method: "POST", headers: { "Content-Type": "application/json", "x-api-key": key }, body: { query, numResults: 6, contents: { text: { maxCharacters: 600 } } } }, signal);
         return hits(data.results, "title", "url", "text");
     }
+    if (id === "bing") return searchBing(q, signal);
     const base = source.searxngUrl.trim().replace(/\/+$/, "");
     const data = await json(`${base}/search?format=json&q=${q}`, {}, signal);
     return hits(data.results, "title", "url", "content");
@@ -88,7 +104,7 @@ async function firstWorking<P extends { id: string; name: string }, T>(providers
 }
 
 export async function searchWeb(query: string, source = loadWebSource(), signal?: AbortSignal) {
-    const usable = SEARCH_PROVIDERS.filter(p => p.id === "searxng" ? source.searxngUrl.trim() : source.keys[p.id as KeyName]?.trim());
+    const usable = SEARCH_PROVIDERS.filter(p => p.id === "bing" ? true : p.id === "searxng" ? source.searxngUrl.trim() : source.keys[p.id as KeyName]?.trim());
     const found = await firstWorking([...usable], source.search, async p => {
         const list = await searchOnce(p.id, query, source, signal);
         if (!list.length) throw new Error("没有结果");

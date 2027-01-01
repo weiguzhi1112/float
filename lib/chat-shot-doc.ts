@@ -17,6 +17,27 @@ function collectStyles(doc: Document): string {
         .join("");
 }
 
+/** 把一个 iframe 现在显示的内容定格成静态文档（脚本去掉），美化正则生成的网页卡片靠它进截图 */
+export function freezeFrame(source: HTMLIFrameElement, copy: Element) {
+    const root = source.contentDocument?.documentElement;
+    let html = source.getAttribute("srcdoc") || "";
+    if (root) {
+        const frozen = root.cloneNode(true) as HTMLElement;
+        frozen.querySelectorAll("script").forEach(el => el.remove());
+        html = `<!doctype html>${frozen.outerHTML}`;
+    }
+    if (!html) return;
+    const size = source.getBoundingClientRect();
+    copy.setAttribute("srcdoc", html);
+    copy.removeAttribute("src");
+    copy.setAttribute("sandbox", "allow-same-origin");
+    copy.setAttribute("scrolling", "no");
+    copy.setAttribute("data-shot-frame", "");
+    const style = (copy as HTMLElement).style;
+    style.width = `${size.width}px`;
+    style.height = `${size.height}px`;
+}
+
 export function buildShotDoc(room: HTMLElement, rowsHtml: string, head?: ShotHead): string {
     const doc = room.ownerDocument;
     const clone = room.cloneNode(true) as HTMLElement;
@@ -68,7 +89,7 @@ export function buildShotDoc(room: HTMLElement, rowsHtml: string, head?: ShotHea
     bar?.querySelector(".chat-classic-send")?.setAttribute("disabled", "");
 
     // 样式已经统一收进 head
-    clone.querySelectorAll("style, script, iframe").forEach(el => el.remove());
+    clone.querySelectorAll("style, script, iframe:not([data-shot-frame])").forEach(el => el.remove());
 
     // 补齐祖先节点（.chat-app 等），让带层级的选择器照常命中
     let tree: Element = clone;
