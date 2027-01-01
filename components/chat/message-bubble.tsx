@@ -643,7 +643,8 @@ export const BilingualTextBlock = memo(function BilingualTextBlock({
     defaultExpanded?: boolean;
     htmlFrameVariant?: ChatHtmlFrameVariant;
 }) {
-    const bilingual = splitBilingualText(stripSpeechTags(text));
+    const shownText = stripSpeechTags(text);
+    const bilingual = splitBilingualText(shownText);
     const [expanded, setExpanded] = useState(defaultExpanded);
     useEffect(() => {
         setExpanded(defaultExpanded);
@@ -658,7 +659,7 @@ export const BilingualTextBlock = memo(function BilingualTextBlock({
     };
 
     if (!bilingual) {
-        return renderContent(text, className);
+        return renderContent(shownText, className);
     }
 
     return (

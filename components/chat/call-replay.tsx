@@ -5,6 +5,7 @@ import { loadChatMessages } from "@/lib/chat-storage";
 import { loadMediaBlob } from "@/lib/media-cache-storage";
 import { playAudioBlobViaMediaElement } from "@/lib/tts-service";
 import { downloadFile } from "@/lib/download-utils";
+import { stripSpeechTags } from "@/lib/speech-tags";
 
 // 没有声音的句子按字数留白：约每秒 4.5 个字，最短 1 秒、最长 15 秒
 const silentMs = (text: string) => Math.min(15000, Math.max(1000, Array.from(text.replace(/[\s\p{P}]/gu, "")).length * 220));
@@ -127,7 +128,7 @@ export function CallReplay({ sessionId, messageIds, otherName }: { sessionId: st
             )}
             {clips.map((clip, i) => (
                 <button type="button" key={clip.id} className="call-replay-row" data-playing={playing === i || undefined} onClick={() => void playFrom(i)}>
-                    <b>{clip.who}</b><span>{clip.text}</span>
+                    <b>{clip.who}</b><span>{stripSpeechTags(clip.text)}</span>
                 </button>
             ))}
             {notice && <small>{notice}</small>}

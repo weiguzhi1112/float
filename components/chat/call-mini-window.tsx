@@ -2,6 +2,7 @@
 
 // 缩小后的通话小窗：可拖动，旁边气泡显示角色最新消息
 import { useEffect, useRef, useState } from "react";
+import { stripSpeechTags } from "@/lib/speech-tags";
 
 type Props = { image: string; name: string; label: string; message?: { id: string; text: string }; onRestore?: () => void };
 
@@ -59,7 +60,7 @@ export function CallMiniWindow({ image, name, label, message, onRestore }: Props
                     onClick={() => setVisible(false)}
                     className={`absolute top-0 w-48 rounded-2xl bg-black/80 px-3 py-2 text-left text-sm text-white shadow-lg line-clamp-4 ${rightHalf ? "right-full mr-2" : "left-full ml-2"}`}
                 >
-                    {message.text}
+                    {stripSpeechTags(message.text)}
                 </button>
             )}
         </div>

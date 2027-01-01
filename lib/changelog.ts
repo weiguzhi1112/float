@@ -1,5 +1,8 @@
 // 每次更新在最前面加一条；version 变了，用户就会看到一次公告
 export const CHANGELOG = [
+  { version: "2027.01.01-205", title: "通话字幕里的语气标记这次真的隐藏了", items: [
+    "修复纯中文字幕仍显示 (breath)、(chuckle) 的问题，通话小窗和通话回放也一并处理",
+  ] },
   { version: "2027.01.01-204", title: "通话字幕不再露出语气标记", items: [
     "字幕和聊天气泡里的 (breath)、(chuckle) 等语气标记改为隐藏，语音仍按原文合成",
   ] },
