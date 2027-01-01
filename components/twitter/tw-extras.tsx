@@ -57,7 +57,7 @@ export function ExtrasPage() {
                     <div key={j.id} style={{ borderTop: "1px solid #8884", padding: "10px 0" }}>
                         <small>{new Date(j.at).toLocaleString("zh-CN")}{j.error && ` · ${j.error}`}</small>
                         <div style={{ whiteSpace: "pre-wrap" }}>{j.text}</div>
-                        <button type="button" onClick={() => { setText(j.text); save(read().filter(x => x.id !== j.id)); }}>撤回修改</button>
+                        <button type="button" onClick={() => { setText(j.text); setWhen(new Date(j.at - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)); save(read().filter(x => x.id !== j.id)); }}>撤回修改</button>
                     </div>
                 ))}
                 <h3>那年今日</h3>

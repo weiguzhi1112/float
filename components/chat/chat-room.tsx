@@ -110,7 +110,7 @@ import {
 } from "@/lib/generated-image-retry";
 import { scrollElementWithinContainer } from "@/lib/dom-scroll";
 import { ChatFallbackAvatar } from "./chat-fallback-avatar";
-import { ChatScreenEffectOverlay, type ActiveScreenEffect } from "./chat-screen-effect";
+import { ChatScreenEffectOverlay, EFFECT_DURATION_MS, type ActiveScreenEffect } from "./chat-screen-effect";
 import {
     formatChatDiceResultMessage,
     isDiceOnlyMessage,
@@ -686,6 +686,7 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
     customPlusActions: RegisteredCustomAppChatPlusAction[];
     onClearQuote: () => void;
     onToggleOfflineMode: () => void;
+    onEcho: (text: string) => void;
     wechat: boolean;
     paperName?: string;
     onToggleWechat: () => void;
@@ -731,6 +732,7 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
     customPlusActions,
     onClearQuote,
     onToggleOfflineMode,
+    onEcho,
     wechat,
     paperName,
     onToggleWechat,
@@ -941,6 +943,18 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
                     </button>
                 )}
                 <div className="chat-classic-box">
+                    {!inputLocked && !isGenerating && inputText.trim() && Array.from(inputText.trim()).length <= 30 && (
+                        <button type="button" aria-label="全屏发送"
+                            style={{ alignSelf: "flex-end", border: 0, borderRadius: 999, padding: "3px 12px", fontSize: 12, color: "#fff", background: "var(--cc-me,#0A84FF)" }}
+                            onClick={() => {
+                                const text = inputText.trim();
+                                if (!sendWithSubject(text)) return;
+                                onEcho(text);
+                                setInputText("");
+                                resetTextareaHeight();
+                                onClosePanels();
+                            }}>全屏发送</button>
+                    )}
                     <input className="chat-classic-subject" value={subject} onChange={e => setSubject(e.target.value)} placeholder="主题" aria-label="主题（潜台词）" disabled={inputLocked} />
                     <div className="chat-classic-line">
             <textarea
@@ -6719,6 +6733,16 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                     typedOf={i => { const m = projectedMessages[i]; return m && uiRole(m) === "user" && !m.mediaType ? m.content : ""; }}
                     readInput={() => chatTextInputRef.current?.getText() ?? ""}
                     writeInput={text => chatTextInputRef.current?.setText(text)}
+                    isMine={i => projectedMessages[i] ? uiRole(projectedMessages[i]) === "user" : false}
+                    playEffect={i => {
+                        const m = projectedMessages[i];
+                        const hit = !m ? null
+                            : kvGet(`chat-echo-sent:${m.id}`) ? { effect: "echo" as const, emojis: m.content }
+                            : m.mediaType === "dice" ? { effect: "dice" as const, emojis: "", diceFace: Number(m.mediaData?.diceFace) || 1 }
+                            : !m.mediaType && m.content ? matchChatScreenEffectRule(m.content) : null;
+                        setActiveScreenEffect(m && hit ? { runId: m.id, ...hit, mine: m.role === "user" } : null);
+                        return hit ? EFFECT_DURATION_MS[hit.effect] ?? 4200 : 0;
+                    }}
                     onState={state => {
                         setMemoir(state);
                         requestAnimationFrame(() => { const el = scrollRef.current; if (el) el.scrollTop = el.scrollHeight; });
@@ -6843,6 +6867,12 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 onStartVideoCall={() => { cancelFollowUp(session.id); setShowPlusMenu(false); setCallInitiator("user"); setShowVideoCall(true); }}
                 onStartVoiceCall={() => { cancelFollowUp(session.id); setShowPlusMenu(false); setCallInitiator("user"); setShowVoiceCall(true); }}
                 onSendText={handleSendText}
+                onEcho={text => {
+                    // 记下哪条是全屏发送的，回忆录重播时要用
+                    const sent = loadChatMessages(session.id).filter(m => m.role === "user" && m.content === text).pop();
+                    if (sent) kvSet(`chat-echo-sent:${sent.id}`, "1");
+                    setActiveScreenEffect({ runId: sent?.id ?? `echo-${Date.now()}`, effect: "echo", emojis: text, mine: true });
+                }}
                 onStopGeneration={clearStuckGeneration}
                 onTriggerAIResponse={triggerAIResponse}
                 onSendVoice={(text, audioDataUrl, seconds) => sendRichMessage("audio", { label: text, voiceDuration: seconds }, "", audioDataUrl)}

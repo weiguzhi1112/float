@@ -18,6 +18,7 @@ export function PlayPage() {
     const [answers, setAnswers] = useState<Record<string, string>>({});
     const [storm, setStorm] = useState<{ postId: string; text: string; comments: string[] } | null>(null);
     const [log, setLog] = useState("");
+    const [draftReply, setDraftReply] = useState<{ choice: string; text: string } | null>(null);
     const [busy, setBusy] = useState(false);
     const run = async (job: () => Promise<void>) => {
         if (busy) return;
@@ -41,16 +42,27 @@ export function PlayPage() {
         const post = (await myPosts())[0]?.view.post;
         if (!post) throw new Error("先发一条推文，才吵得起来");
         const out = await askTwitterModel(world, "这条推文突然被转疯了。写 4 条路人的质疑或阴阳怪气评论，不带脏话和人身威胁。每行一条。", post.text);
+        setDraftReply(null);
         setStorm({ postId: post.id, text: post.text, comments: lines(String(out)).slice(0, 4) });
     });
-    const react = (choice: string) => run(async () => {
+    // 先出草稿给你看，确认了才公开
+    const draft = (choice: string) => run(async () => {
         if (!storm) return;
-        const reply = choice === "装死" ? "" : String(await askTwitterModel(world, `替当事人写一条${choice}的公开回应，80 字以内，只输出正文。`, `原推：${storm.text}\n评论：${storm.comments.join("；")}`)).trim();
+        const text = choice === "装死" ? "" : String(await askTwitterModel(world, `替当事人写一条${choice}的公开回应，80 字以内，只输出正文。`, `原推：${storm.text}\n评论：${storm.comments.join("；")}`)).trim();
+        setDraftReply({ choice, text });
+    });
+    const settle = () => run(async () => {
+        if (!storm || !draftReply) return;
+        const { choice } = draftReply, reply = draftReply.text.trim();
         if (reply) await createPost(AS_USER, { accountId: viewer.id, text: reply, replyToId: storm.postId });
-        const talk = await askTwitterModel(world, "写出角色看到这场风波后对当事人说的话，每个角色一行，格式“名字：话”。", `角色：\n${await cast()}\n原推：${storm.text}\n当事人选择：${choice} ${reply}`);
+        // 回应一发出就收掉这场风波，后面角色表态失败也不会重复发帖
+        const { text, comments } = storm;
+        setStorm(null); setDraftReply(null);
         const lost = Math.floor(Math.random() * (choice === "道歉" ? 30 : choice === "硬刚" ? 200 : 80));
-        setStorm(null);
-        setLog(`风波过去了，掉了 ${lost} 个路人粉（仅剧情数字）。\n\n${String(talk).trim()}`);
+        const result = `风波过去了，掉了 ${lost} 个路人粉（仅剧情数字）。`;
+        setLog(result);
+        const talk = await askTwitterModel(world, "写出角色看到这场风波后对当事人说的话，一行，格式“名字：话”。", `角色：\n${await cast()}\n原推：${text}\n评论：${comments.join("；")}\n当事人选择：${choice} ${reply}`);
+        setLog(`${result}\n\n${String(talk).trim()}`);
     });
     const tips = () => run(async () => {
         const done = load<string[]>(tipKey, []);
@@ -86,7 +98,12 @@ export function PlayPage() {
                 <button type="button" disabled={busy} onClick={brew}>让最新一条推被转疯</button>
                 {storm && <>
                     {storm.comments.map((c, i) => <div key={i}>· {c}</div>)}
-                    <div style={{ display: "flex", gap: 20 }}>{["道歉", "硬刚", "装死"].map(c => <button type="button" key={c} disabled={busy} onClick={() => react(c)}>{c}</button>)}</div>
+                    <div style={{ display: "flex", gap: 20 }}>{["道歉", "硬刚", "装死"].map(c => <button type="button" key={c} disabled={busy} onClick={() => draft(c)}>{c}</button>)}</div>
+                    {draftReply && <>
+                        {draftReply.choice === "装死" ? <p>什么都不发，等风头过去。</p>
+                            : <textarea aria-label="回应草稿" value={draftReply.text} onChange={e => setDraftReply({ ...draftReply, text: e.target.value })} style={{ ...box, minHeight: 80 }} />}
+                        <button type="button" disabled={busy} onClick={settle}>{draftReply.choice === "装死" ? "就这么办" : "确认发出"}</button>
+                    </>}
                 </>}
                 <h3>打赏收益</h3>
                 <button type="button" disabled={busy} onClick={tips}>领取打赏（进钱包余额）</button>

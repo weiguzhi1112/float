@@ -195,11 +195,14 @@ export function matchChatScreenEffectRule(text: string): ChatScreenEffectMatch |
     for (const rule of loadChatScreenEffectRules()) {
         if (rule.enabled && keywordHit(text, rule.keyword)) {
             if (rule.emojis === "💬") return { effect: "echo", emojis: rule.keyword.split(/[,，、\s]+/).find(k => k && text.includes(k)) || text.trim().slice(0, 30) };
+            if (rule.emojis === "🎆") return { effect: "fireworks", emojis: "" };
             return { effect: "emoji_rain", emojis: rule.emojis };
         }
     }
     const trimmed = text.trim();
     const builtins = loadBuiltinScreenEffectSettings();
+    // 新年祝福直接放烟花（跟随“全屏烟花”开关）
+    if (builtins.fireworks.enabled && /新年快乐|新春快乐/.test(text)) return { effect: "fireworks", emojis: "" };
     for (const effect of BUILTIN_SCREEN_EFFECTS) {
         if (trimmed === effect.icon && builtins[effect.type].enabled) {
             return { effect: effect.type, emojis: "" };

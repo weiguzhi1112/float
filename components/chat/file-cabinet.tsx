@@ -34,7 +34,8 @@ export function FileCabinet({ sessionId, characterId, charName, userName, render
     };
     const field = { width: "100%", font: "inherit", color: "inherit", background: "transparent", border: "1px solid #8886", borderRadius: 8, padding: 10, marginBottom: 10 } as const;
     const link = { background: "none", border: 0, color: "inherit", padding: "6px 0" } as const;
-    const shown = files.filter(m => tab === "全部" || (m.mediaData?.fileKind === "html") === (tab === "网页"));
+    const [query, setQuery] = useState("");
+    const shown = files.filter(m => `${m.mediaData?.fileTitle ?? ""}\n${m.mediaData?.unlockAt && new Date(m.mediaData.unlockAt).getTime() > Date.now() ? "" : m.mediaData?.fileBody ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())).filter(m => tab === "全部" || (m.mediaData?.fileKind === "html") === (tab === "网页"));
     return createPortal(
         <section role="dialog" aria-label="文件柜" style={{ position: "fixed", inset: 0, zIndex: 9000, overflowY: "auto", background: dark ? "#111" : "#f2f2f7", color: dark ? "#eee" : "#222", padding: "calc(env(safe-area-inset-top,0px) + 48px) 20px 40px" }}>
             <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -45,6 +46,7 @@ export function FileCabinet({ sessionId, characterId, charName, userName, render
                 {["全部", "信件", "网页"].map(t => <button type="button" key={t} aria-pressed={tab === t} onClick={() => setTab(t)}
                     style={{ border: 0, borderRadius: 999, padding: "6px 16px", color: "inherit", background: tab === t ? (dark ? "#3a3a3c" : "#fff") : "transparent" }}>{t}</button>)}
             </div>
+            <input type="search" aria-label="搜索文件" placeholder="搜标题或正文" value={query} onChange={e => setQuery(e.target.value)} style={field} />
             {shown.length ? shown.map(m => (
                 <div key={m.id} style={{ marginBottom: 14 }}>
                     <div style={{ fontSize: 12, opacity: .55, marginBottom: 4 }}>{new Date(m.createdAt).toLocaleString("zh-CN")}</div>
@@ -56,7 +58,7 @@ export function FileCabinet({ sessionId, characterId, charName, userName, render
                         <button type="button" style={{ ...link, color: "#c0392b" }} onClick={() => setRemoving(m)}>删除</button>
                     </div>
                 </div>
-            )) : <p style={{ opacity: .6 }}>还没有文件。可以让对方写一封信给你。</p>}
+            )) : <p style={{ opacity: .6 }}>{files.length ? "没有找到匹配的文件。" : "还没有文件。可以让对方写一封信给你。"}</p>}
             {editing && (
                 <div role="dialog" aria-label="修改文件" style={{ position: "fixed", inset: 0, overflowY: "auto", background: dark ? "#111" : "#f2f2f7", padding: "calc(env(safe-area-inset-top,0px) + 48px) 20px 40px" }}>
                     <input aria-label="标题" value={editing.title} onChange={e => setEditing({ ...editing, title: e.target.value })} style={field} />

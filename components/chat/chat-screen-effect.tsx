@@ -18,7 +18,7 @@ export type ActiveScreenEffect = {
     diceFace?: number;
 };
 
-const EFFECT_DURATION_MS: Record<ChatScreenEffectType, number> = {
+export const EFFECT_DURATION_MS: Record<ChatScreenEffectType, number> = {
     echo: 4600,
     emoji_rain: 4200,
     confetti: 4200,
@@ -172,7 +172,7 @@ export function ChatScreenEffectOverlay({ active, onDone }: {
     if (active.effect === "echo") {
         return (
             <div key={active.runId} className="chat-screen-fx chat-echo" aria-hidden="true">
-                {Array.from({ length: 60 }, (_, i) => {
+                {Array.from({ length: 80 }, (_, i) => {
                     // 固定的伪随机分布，重渲染时位置不跳动
                     const r = (k: number) => { const v = Math.sin((i + 1) * k) * 43758.5453; return v - Math.floor(v); };
                     const big = r(3.7);
@@ -200,6 +200,8 @@ export function ChatScreenEffectOverlay({ active, onDone }: {
             ))}
             {particles.fireworks && (
                 <>
+                    {/* 放烟花时其他消息变淡，只有触发的这条亮着 */}
+                    <style>{`[data-msg-id]{transition:opacity .5s}[data-msg-id]:not([data-msg-id="${active.runId}"]){opacity:.25}`}</style>
                     <span className="chat-screen-fx-night" />
                     <FireworksCanvas />
                 </>
