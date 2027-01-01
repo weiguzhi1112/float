@@ -4086,7 +4086,11 @@
 .icy-hero { display:flex; justify-content:space-between; align-items:flex-start; height:260px; padding:max(var(--page-header-safe-top,48px), calc(env(safe-area-inset-top,0px) + 20px)) 22px 0; background:#000; color:#fff; } .icy-hero span { display:flex; gap:22px; }
 .icy-sheet { position:relative; margin-top:-8px; padding:84px 7px 12px; background:var(--bg); border-radius:10px 10px 0 0; text-align:center; }
 .icy-avatar { position:absolute; left:calc(50% - 104px/2); top:-68px; } .icy .icy-avatar :is(img,i) { display:block; width:104px; height:104px; border-radius:50%; object-fit:cover; border:2px solid #fff; }
-.icy-name { color:var(--mute); } .icy-name input { color:var(--mute); }
+.icy-nick, .icy-name { display:flex; justify-content:center; align-items:center; }
+.icy-nick { font-size:22px; font-weight:700; color:var(--ink); line-height:30px; } .icy-name { font-size:15px; color:var(--mute); line-height:22px; margin-bottom:6px; }
+/* 输入框按文字宽度收缩，昵称和 ID 才能正好居中 */
+.icy-fit { display:inline-grid; max-width:80%; overflow:hidden; } .icy-fit::after { content:attr(data-v); grid-area:1/1; visibility:hidden; white-space:pre; }
+.icy .icy-fit input { grid-area:1/1; width:100%; min-width:0; padding:0; font:inherit; color:inherit; text-align:center; }
 .icy-pills { display:flex; justify-content:center; gap:6px; margin:4px 0 14px; color:var(--bar); font-size:13px; } .icy .icy-pills button { border:1px solid var(--mute); border-radius:12px; padding:1px 10px; }
 .icy-btns { display:flex; justify-content:center; gap:7px; padding-bottom:18px; border-bottom:1px solid #8882; color:var(--bar); font-size:15px; font-weight:600; }
 .icy .icy-btns > * { display:flex; align-items:center; gap:7px; height:44px; padding:0 12px; border-radius:7px; background:var(--card); box-shadow:0 1px 5px #0001; }

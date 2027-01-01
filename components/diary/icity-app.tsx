@@ -65,6 +65,7 @@ export function ICityApp({ onBack }: { onBack: () => void }) {
     const [note, setNote] = useState(false);
     const [me, setMe] = useState(() => kvGet("icity-avatar") || "");
     const [name, setName] = useState(() => kvGet("icity-name") || "me");
+    const [nick, setNick] = useState(() => kvGet("icity-nick") || "");
 
     const save = (next: Post[]) => { setPosts(next); kvSet(KEY, JSON.stringify(next)); };
     const [marks, setMarks] = useState(marksOf);
@@ -116,7 +117,7 @@ export function ICityApp({ onBack }: { onBack: () => void }) {
 
     const card = (p: Post) => (
         <article key={p.id} className="icy-card">
-            <header onClick={() => p.who && profile(p.who)}>{face(p.who)}<small>{p.who ? byId.get(p.who)?.name : `@${name}`}</small><span>{day(p.at)}<br />{new Date(p.at).getFullYear()}</span></header>
+            <header onClick={() => p.who && profile(p.who)}>{face(p.who)}<small>{p.who ? byId.get(p.who)?.name : nick || `@${name}`}</small><span>{day(p.at)}<br />{new Date(p.at).getFullYear()}</span></header>
             <div className="icy-body" onClick={() => open(p.id)}>
                 {p.title && <h3>{p.title}</h3>}<p>{p.text}</p>
                 {p.photo && <img src={p.photo} alt="" />}
@@ -234,16 +235,17 @@ export function ICityApp({ onBack }: { onBack: () => void }) {
                     </div>
                     <div className="icy-sheet">
                         <label className="icy-avatar">{face()}<input type="file" accept="image/*" hidden onChange={e => { const f = e.target.files?.[0]; if (f) shrink(f, url => { kvSet("icity-avatar", url); setMe(url); }); }} /></label>
-                        <label className="icy-name">@<input id="icy-name" value={name} size={Math.max(4, name.length)} aria-label="我的名字" onChange={e => { setName(e.target.value); kvSet("icity-name", e.target.value); }} /></label>
+                        <label className="icy-nick"><span className="icy-fit" data-v={nick || "昵称"}><input id="icy-nick" value={nick} size={1} maxLength={16} placeholder="昵称" aria-label="我的昵称" onChange={e => { setNick(e.target.value); kvSet("icity-nick", e.target.value); }} /></span></label>
+                        <label className="icy-name">@<span className="icy-fit" data-v={name || "ID"}><input value={name} size={1} placeholder="ID" aria-label="我的 ID" onChange={e => { setName(e.target.value); kvSet("icity-name", e.target.value); }} /></span></label>
                         <p className="icy-pills">
                             <button type="button" onClick={() => setView("honor")}>{worn ?? "+ 我的市民称号"}</button>
                             <button type="button" onClick={() => setView("honor")}>勋章 {honor.medals.filter(m => m.done).length}/{honor.medals.length}</button>
                         </p>
                         <p className="icy-btns">
-                            <label htmlFor="icy-name"><Pencil size={20} />修改资料</label>
+                            <label htmlFor="icy-nick"><Pencil size={20} />修改资料</label>
                             <button type="button" onClick={() => setView("replies")}><MessageSquareText size={20} />私信</button>
                             <button type="button" onClick={() => setView("honor")}><Crown size={22} fill="#f5b52e" color="#e0463a" />Lv.{honor.level}</button>
-                            <label htmlFor="icy-name" aria-label="设置"><Settings size={20} /></label>
+                            <label htmlFor="icy-nick" aria-label="设置"><Settings size={20} /></label>
                         </p>
                         <p className="icy-stats"><span><b>{honor.followers.length}</b>关注者</span><span><b>{characters.length}</b>朋友</span><span><b>{mine.length}</b>日记</span><span><b>{mine.filter(p => p.liked).length}</b>被喜欢</span></p>
                         {live[0] && card(live[0])}
