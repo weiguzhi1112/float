@@ -5,6 +5,7 @@ import { ChristmasEvent, shouldPopChristmas } from "./christmas/christmas-event"
 import { ItemActions } from "./diary/item-actions";
 import { Envelope, LetterPaper, waxFor } from "./diary/envelope";
 import { Chips, Desk, Who } from "./diary/desk";
+import { Shelf } from "./diary/mail-kit";
 import { loadCharacters } from "@/lib/character-storage";
 import { isKvHydrated, kvGet, kvSet } from "@/lib/kv-db";
 import { CHANGELOG } from "@/lib/changelog";
@@ -99,6 +100,9 @@ export function HolidayCardApp({ onBack }: { onBack: () => void }) {
     finally { setAsking(false); }
   };
   const cards = loadCards().filter(c => !c.removed && c.characterId === id && !isChristmasCard(c)).reverse();
+  const [year, setYear] = useState("");
+  const years = [...new Set(cards.map(c => c.date.slice(0, 4)))];
+  const shelved = years.includes(year) ? year : years[0];
   const update = (next: typeof list) => { saveAnniversaries(next); setList(next); };
   const who = (cid: string) => characters.find(c => c.id === cid)?.name ?? "TA";
 
@@ -111,8 +115,9 @@ export function HolidayCardApp({ onBack }: { onBack: () => void }) {
         {tab === "信箱" ? (<>
         <button type="button" className="env-btn" disabled={!id || asking} onClick={request}>{asking ? "TA 正在写…" : "现在就讨一封信"}</button>
         {!cards.length && <div className="env-card"><p>还没有信。节日和纪念日当天，TA 会寄过来。</p></div>}
+        {years.length > 0 && <Shelf books={years.map(y => ({ name: y, count: cards.filter(c => c.date.startsWith(y)).length }))} open={shelved} onOpen={setYear} />}
         <div className="env-list">
-          {cards.map(c => (
+          {cards.filter(c => c.date.startsWith(shelved)).map(c => (
             <div key={c.id} className="env-item">
               <Envelope name={who(c.characterId)} wax={waxFor(c.characterId)} opened={c.opened}
                 note={c.opened ? "再读一遍" : "还没拆"} caption={`${c.icon} ${c.title}，${c.date}`} onOpen={() => setViewing(c)} />

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Chips, Desk, Who, useCharacter } from "./desk";
+import { Fold, Shelf } from "./mail-kit";
 import { loadCharacters } from "@/lib/character-storage";
 import { kvGet, kvSet } from "@/lib/kv-db";
 import { loadImageGenerationSettings, saveImageGenerationSettings } from "@/lib/settings-storage";
@@ -34,6 +35,11 @@ export function PhotoBoothApp({ onBack }: { onBack: () => void }) {
   const [photos, setPhotos] = useState<AlbumItem[]>([]);
   const [viewing, setViewing] = useState<AlbumItem | null>(null);
   const character = loadCharacters().find(c => c.id === id);
+  const [book, setBook] = useState("");
+  const takenAt = (p: AlbumItem) => new Date(Number(p.id.split("-")[0])); // 编号开头是拍摄时间
+  const month = (p: AlbumItem) => { const d = takenAt(p); return `${d.getFullYear()}.${d.getMonth() + 1}`; };
+  const months = [...new Set(photos.map(month))];
+  const shelved = months.includes(book) ? book : months[0];
 
   const nai = settings.provider === "novelai";
   const presets = (nai ? settings.novelai?.presets : settings.openaiPresets) ?? [];
@@ -88,6 +94,15 @@ export function PhotoBoothApp({ onBack }: { onBack: () => void }) {
   return (
     <Desk title="合照机" hint="和 TA 拍一张大头贴" onBack={onBack}>
       <Who value={id} disabled={busy} onChange={setId} />
+      {viewing && <div className="env-card">
+        <img src={viewing.url} alt={viewing.name} style={{ width: "100%" }} />
+        <div className="env-chips">
+          <button type="button" onClick={() => { void share(viewing.url); }}>分享 / 保存</button>
+          <button type="button" onClick={async () => { await remember(id, `booth_${viewing.id}`, `我和对方拍过一张${viewing.name}`); setStatus("已记入记忆"); }}>记入记忆</button>
+          <button type="button" onClick={async () => { if (!window.confirm("从照片墙和相册里删掉这张？")) return; await removeAlbumItem(viewing.id); setViewing(null); await reload(); }}>删除</button>
+          <button type="button" onClick={() => setViewing(null)}>收起</button>
+        </div>
+      </div>}
 
       <div className="env-card">
         <p><b>{ready ? "● 生图已就绪" : "○ 生图还没配置好"}</b></p>
@@ -119,26 +134,16 @@ export function PhotoBoothApp({ onBack }: { onBack: () => void }) {
       <button type="button" className="env-btn" disabled={busy || !character || !ready} onClick={() => { void shoot(); }}>{busy ? "冲洗中，请稍等…" : "咔嚓，拍一张"}</button>
       {status && <p role="alert">{status}</p>}
 
-      {viewing && <div className="env-card">
-        <img src={viewing.url} alt={viewing.name} style={{ width: "100%" }} />
-        <div className="env-chips">
-          <button type="button" onClick={() => { void share(viewing.url); }}>分享 / 保存</button>
-          <button type="button" onClick={async () => { await remember(id, `booth_${viewing.id}`, `我和对方拍过一张${viewing.name}`); setStatus("已记入记忆"); }}>记入记忆</button>
-          <button type="button" onClick={async () => { if (!window.confirm("从照片墙和相册里删掉这张？")) return; await removeAlbumItem(viewing.id); setViewing(null); await reload(); }}>删除</button>
-          <button type="button" onClick={() => setViewing(null)}>收起</button>
-        </div>
-      </div>}
-
       {photos.length > 0 && <>
         <span className="env-hint">照片墙 · {photos.length} 张</span>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
-          {photos.map((p, i) => (
-            <button type="button" key={p.id} aria-label={p.name} onClick={() => setViewing(p)}
-              style={{ padding: 0, border: 0, background: "none", transform: `rotate(${[-3, 2, -1][i % 3]}deg)`, boxShadow: "0 3px 8px rgba(0,0,0,.2)" }}>
-              <img src={p.url} alt="" loading="lazy" style={{ display: "block", width: "100%", aspectRatio: "3/4", objectFit: "cover" }} />
+        <Shelf books={months.map(m => ({ name: m, count: photos.filter(p => month(p) === m).length }))} open={shelved} onOpen={setBook} />
+        {photos.filter(p => month(p) === shelved).map(p => (
+          <Fold key={p.id} name={id} seal="影" note={takenAt(p).toLocaleDateString("zh-CN")} caption="点开看照片">
+            <button type="button" aria-label={p.name} onClick={() => { setViewing(p); document.querySelector(".env-page")?.scrollTo({ top: 0 }); }} style={{ padding: 0, border: 0, background: "none" }}>
+              <img src={p.url} alt="" loading="lazy" style={{ display: "block", width: "100%" }} />
             </button>
-          ))}
-        </div>
+          </Fold>
+        ))}
       </>}
     </Desk>
   );

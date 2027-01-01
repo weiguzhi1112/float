@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { Fold, MailCompose, Shelf } from "./mail-kit";
 import { ItemActions } from "./item-actions";
 import { Chips, Desk, Who, useCharacter, useDraft } from "./desk";
 import { loadCharacters } from "@/lib/character-storage";
@@ -14,7 +15,7 @@ export function ExchangeDiaryApp({ onBack }: { onBack: () => void }) {
   const chars = loadCharacters();
   const [charId, setCharId] = useCharacter();
   const [draft, setDraft] = useDraft("exchange-draft-v1", charId);
-  const [tab, setTab] = useState<"翻本子" | "写一页" | "目录">("翻本子");
+  const [tab, setTab] = useState<"翻本子" | "写一页" | "书架">("翻本子");
   const [pageId, setPageId] = useState(""); // 空着就停在最新一页
   const [weather, setWeather] = useState<(typeof WEATHER)[number]>("晴");
   const [mood, setMood] = useState<(typeof MOODS)[number]>("平静");
@@ -36,10 +37,26 @@ export function ExchangeDiaryApp({ onBack }: { onBack: () => void }) {
   const name = chars.find(c => c.id === charId)?.name ?? "TA";
   const turn = (step: number) => { const next = pages[index + step]; if (next) setPageId(next.id); };
 
+  const [book, setBook] = useState("");
+  const month = (t: number) => { const d = new Date(t); return `${d.getFullYear()}.${d.getMonth() + 1}`; };
+  const months = [...new Set(pages.map(p => month(p.createdAt)))];
+  const shelved = book || months[months.length - 1] || "";
+
+  if (tab === "写一页" && !waiting) return (
+    <MailCompose heading="New Page" to={name} send="写好了，交给TA" disabled={!charId || !draft.trim()} onCancel={() => setTab("翻本子")}
+      onSend={() => { writePage(charId, draft.trim(), `${weather}，${mood}`); setDraft(""); setPageId(""); setTab("翻本子"); }}>
+      <div className="mail-row"><span>天气:</span><Chips label="天气" options={WEATHER} value={[weather]} onPick={setWeather} /></div>
+      <div className="mail-row"><span>心情:</span><Chips label="心情" options={MOODS} value={[mood]} onPick={setMood} /></div>
+      <div className="mail-row"><span>Subject:</span><b>{topic || "自由发挥"}</b>
+        <button type="button" onClick={() => setTopic(TOPICS[(TOPICS.indexOf(topic) + 1) % TOPICS.length])}>换个题目</button></div>
+      <textarea aria-label="日记内容" value={draft} onChange={e => setDraft(e.target.value)} placeholder={topic || "今天想写点什么…换行分段"} />
+    </MailCompose>
+  );
+
   return (
     <Desk title="交换日记" hint="一人一篇，轮流写" onBack={onBack}>
       <Who value={charId} onChange={id => { setCharId(id); setPageId(""); }} />
-      <Chips label="页面" options={["翻本子", "写一页", "目录"] as const} value={[tab]} onPick={setTab} />
+      <Chips label="页面" options={["翻本子", "写一页", "书架"] as const} value={[tab]} onPick={setTab} />
       {waiting && <div className="env-card">
         <p>{isReplying(waiting.id) ? `${name}正在写…` : waiting.error ?? `本子在${name}那里，晚点再来看。`}</p>
         <button type="button" className="env-btn" disabled={isReplying(waiting.id)} onClick={() => { void replyTo(waiting.id); refresh(); }}>{waiting.error ? "重试" : "催一下"}</button>
@@ -68,23 +85,17 @@ export function ExchangeDiaryApp({ onBack }: { onBack: () => void }) {
         </div>
       </> : <div className="env-card"><p>本子还是空的，点“写一页”开始。</p></div>)}
 
-      {tab === "写一页" && (waiting ? <div className="env-card"><p>等{name}写完这一页，再轮到你。草稿会留着。</p></div> :
-        <div className="env-desk">
-          <Chips label="天气" options={WEATHER} value={[weather]} onPick={setWeather} />
-          <Chips label="心情" options={MOODS} value={[mood]} onPick={setMood} />
-          <textarea rows={10} aria-label="日记内容" value={draft} onChange={e => setDraft(e.target.value)} placeholder={topic || "今天想写点什么…换行分段"} />
-          <button type="button" className="env-btn is-quiet" onClick={() => setTopic(TOPICS[(TOPICS.indexOf(topic) + 1) % TOPICS.length])}>没灵感，给个题目</button>
-          <button type="button" className="env-btn" disabled={!charId || !draft.trim()}
-            onClick={() => { writePage(charId, draft.trim(), `${weather}，${mood}`); setDraft(""); setPageId(""); setTab("翻本子"); }}>写好了，交给TA</button>
-        </div>)}
+      {tab === "写一页" && <div className="env-card"><p>等{name}写完这一页，再轮到你。草稿会留着。</p></div>}
 
-      {tab === "目录" && <>
-        {!pages.length && <div className="env-card"><p>还没有任何一页。</p></div>}
-        {[...pages].reverse().map(p => (
-          <button type="button" key={p.id} className="env-card" style={{ textAlign: "left" }} onClick={() => { setPageId(p.id); setTab("翻本子"); }}>
-            <small>{day(p.createdAt)} · {p.author === "user" ? "我" : name}</small><br />
-            {p.text.slice(0, 24)}{p.text.length > 24 && "…"}
-          </button>
+      {tab === "书架" && <>
+        {!pages.length ? <div className="env-card"><p>还没有任何一页。</p></div> :
+          <Shelf books={months.map(m => ({ name: m, count: pages.filter(p => month(p.createdAt) === m).length }))} open={shelved} onOpen={setBook} />}
+        {pages.filter(p => month(p.createdAt) === shelved).reverse().map(p => (
+          <Fold key={p.id} name={charId} seal={p.author === "user" ? "我" : name} note={day(p.createdAt)} caption={`${p.author === "user" ? "我" : name}写的`}>
+            <button type="button" className="env-card" style={{ textAlign: "left" }} onClick={() => { setPageId(p.id); setTab("翻本子"); }}>
+              {p.text.slice(0, 80)}{p.text.length > 80 && "…"}<br /><small>点这里翻到这一页</small>
+            </button>
+          </Fold>
         ))}
       </>}
     </Desk>

@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
+import { Fold, MailCompose, Shelf } from "./mail-kit";
+import { loadCharacters } from "@/lib/character-storage";
 import { ItemActions } from "./item-actions";
 import { ReminderControls } from "./promise-ask";
 import { Chips, Desk, Who, useCharacter } from "./desk";
@@ -27,14 +29,19 @@ export function WishlistApp({ onBack, onNotice }: { onBack: () => void; onNotice
   const all = loadWishes().filter(w => !w.removed && w.characterId === charId).sort((a, b) => Number(Boolean(a.doneAt)) - Number(Boolean(b.doneAt)) || b.createdAt.localeCompare(a.createdAt));
   const list = all.filter(w => w.text.includes(query.trim()) && (filter === "全部" || (filter === "做到了") === Boolean(w.doneAt)));
 
+  const [writing, setWriting] = useState(false);
+  if (writing) return (
+    <MailCompose heading="New Wish" to={loadCharacters().find(c => c.id === charId)?.name ?? "TA"} send="记下来" disabled={!charId || !text.trim()} onCancel={() => setWriting(false)}
+      onSend={() => { addWish(charId, text.trim()); setText(""); setFilter("全部"); setWriting(false); refresh(); }}>
+      <textarea aria-label="新愿望" value={text} onChange={e => setText(e.target.value)} placeholder="想和TA一起做的事" />
+    </MailCompose>
+  );
+
   return (
     <Desk title="愿望清单" hint="聊天里说过的“下次”" onBack={onBack}>
       <Who value={charId} onChange={setCharId} />
-      <div className="env-desk">
-        <input aria-label="新愿望" value={text} onChange={e => setText(e.target.value)} placeholder="想和TA一起做的事" />
-        <button type="button" className="env-btn" disabled={!charId || !text.trim()} onClick={() => { addWish(charId, text.trim()); setText(""); setFilter("全部"); refresh(); }}>记下来</button>
-      </div>
-      <Chips label="筛选" options={FILTERS} value={[filter]} onPick={setFilter} />
+      <button type="button" className="env-btn" disabled={!charId} onClick={() => setWriting(true)}>写一个愿望</button>
+      <Shelf books={FILTERS.map(f => ({ name: f, count: all.filter(w => f === "全部" || (f === "做到了") === Boolean(w.doneAt)).length }))} open={filter} onOpen={f => setFilter(f as (typeof FILTERS)[number])} />
       {all.length > 0 && <div className="env-card">
         <p><b>盖章册</b> <small>做到了 {all.filter(w => w.doneAt).length} / {all.length} 件</small></p>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -48,7 +55,8 @@ export function WishlistApp({ onBack, onNotice }: { onBack: () => void; onNotice
       {all.length > 5 && <div className="env-desk"><input aria-label="搜索愿望" value={query} onChange={e => setQuery(e.target.value)} placeholder="搜一搜愿望" /></div>}
       {!list.length && <div className="env-card"><p>这里还空着。写一条，或在聊天里说“下次想去海边”。</p></div>}
       {list.map(w => (
-        <div key={w.id} className="env-card">
+        <Fold key={w.id} name={w.characterId} seal={w.doneAt ? "成" : "愿"} note={w.text.length > 12 ? `${w.text.slice(0, 12)}…` : w.text} caption={w.doneAt ? "做到了" : "还没做"}>
+        <div className="env-card">
           {w.doneAt && <span className="env-done">做到了</span>}
           <p><b>{w.text}</b></p>
           <small>{new Date(w.createdAt).toLocaleDateString("zh-CN")}{w.when && ` · 约在 ${new Date(w.when).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}`}{w.wakeId && !w.doneAt && " · 已设提醒"}</small>
@@ -59,6 +67,7 @@ export function WishlistApp({ onBack, onNotice }: { onBack: () => void; onNotice
             : <p><button type="button" className="env-btn is-quiet" disabled={Boolean(busy)} onClick={() => complete(w.id)}>{busy === w.id ? "正在写剧情…" : w.doneAt ? "重新生成剧情" : "完成，盖章"}</button></p>}
           <ItemActions kind="wish" characterId={w.characterId} id={w.id} onChange={refresh} />
         </div>
+        </Fold>
       ))}
     </Desk>
   );

@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { Fold, MailCompose, Shelf } from "./mail-kit";
 import { ItemActions } from "./item-actions";
 import { Envelope, LetterPaper, WaxSeal, WAXES } from "./envelope";
 import { Chips, Desk, Who, useCharacter, useDraft } from "./desk";
@@ -25,33 +26,40 @@ export function TimeCapsuleApp({ onBack, onNotice, only }: { onBack: () => void;
   const SPANS = { "明天": 1, "一周后": 7, "一个月后": 30, "半年后": 182, "一年后": 365 } as const;
   const inDays = (n: number) => new Date(Date.now() + n * 86400000).toLocaleDateString("sv-SE");
 
+  const [writing, setWriting] = useState(false);
+  const [book, setBook] = useState<CapsuleState>("封存中");
+  const mine = loadCapsules().filter(c => c.characterId === charId);
+  const name = chars.find(c => c.id === charId)?.name ?? "TA";
+
+  if (writing) return (
+    <MailCompose heading="Time Capsule" to={name} send={busy ? "封缄中…" : "盖上火漆"} disabled={busy || !charId || !letter.trim() || openAt <= Date.now()} onCancel={() => setWriting(false)}
+      onSend={() => { void run(() => createCapsule(charId, letter.trim(), openAt, wax), () => { setLetter(""); setWriting(false); setBook("封存中"); }); }}>
+      <div className="mail-row"><span>开启:</span><input type="date" aria-label="开启日期" value={date} onChange={e => setDate(e.target.value)} /></div>
+      <Chips label="多久以后" options={Object.keys(SPANS) as (keyof typeof SPANS)[]}
+        value={(Object.keys(SPANS) as (keyof typeof SPANS)[]).filter(k => inDays(SPANS[k]) === date)} onPick={k => setDate(inDays(SPANS[k]))} />
+      <div className="env-waxes" role="group" aria-label="火漆颜色">
+        {WAXES.map(w => <button type="button" key={w.id} aria-label={w.label} aria-pressed={wax === w.id} onClick={() => setWax(w.id)}><WaxSeal text="封" wax={w.id} size={40} /></button>)}
+      </div>
+      <textarea aria-label="信的内容" value={letter} onChange={e => setLetter(e.target.value)} placeholder="写给以后的话…" />
+    </MailCompose>
+  );
+
   return (
     <Desk title="时间胶囊" hint="各写一封信，到期再拆" onBack={onBack}>
         {!only && <Who value={charId} onChange={setCharId} />}
-        <div className="env-desk">
-          <textarea rows={6} aria-label="信的内容" value={letter} onChange={e => setLetter(e.target.value)} placeholder="写给以后的话…" />
-          <input type="date" aria-label="开启日期" value={date} onChange={e => setDate(e.target.value)} />
-          <Chips label="多久以后" options={Object.keys(SPANS) as (keyof typeof SPANS)[]}
-            value={(Object.keys(SPANS) as (keyof typeof SPANS)[]).filter(k => inDays(SPANS[k]) === date)} onPick={k => setDate(inDays(SPANS[k]))} />
-          <div className="env-waxes" role="group" aria-label="火漆颜色">
-            {WAXES.map(w => (
-              <button type="button" key={w.id} aria-label={w.label} aria-pressed={wax === w.id} onClick={() => setWax(w.id)}>
-                <WaxSeal text="封" wax={w.id} size={40} />
-              </button>
-            ))}
-          </div>
-          <button type="button" className="env-btn" disabled={busy || !charId || !letter.trim() || openAt <= Date.now()}
-            onClick={() => run(() => createCapsule(charId, letter.trim(), openAt, wax), () => setLetter(""))}>
-            {busy ? "封缄中…" : "盖上火漆"}
-          </button>
-        </div>
-        {charId && <CapsuleList characterId={charId} onNotice={onNotice} />}
+        <button type="button" className="env-btn" disabled={!charId} onClick={() => setWriting(true)}>写一颗胶囊</button>
+        <Shelf books={STATES.map(s => ({ name: s, count: mine.filter(c => capsuleState(c) === s).length }))} open={book} onOpen={s => setBook(s as CapsuleState)} />
+        {charId && <CapsuleList characterId={charId} onNotice={onNotice} only={book} />}
     </Desk>
   );
 }
 
+const STATES = ["封存中", "可以拆", "已拆开"] as const;
+type CapsuleState = (typeof STATES)[number];
+const capsuleState = (c: { reply?: string; openAt: number }): CapsuleState => c.reply ? "已拆开" : c.openAt <= Date.now() ? "可以拆" : "封存中";
+
 /** 只列一个角色的胶囊；时间胶囊页和信箱共用 */
-export function CapsuleList({ characterId, onNotice }: { characterId: string; onNotice?: (m: string) => void }) {
+export function CapsuleList({ characterId, onNotice, only }: { characterId: string; onNotice?: (m: string) => void; only?: CapsuleState }) {
   const chars = loadCharacters();
   const [opening, setOpening] = useState("");
   const [error, setError] = useState("");
@@ -72,16 +80,15 @@ export function CapsuleList({ characterId, onNotice }: { characterId: string; on
       {error && <p role="alert">{error}</p>}
         <div className="env-list">
           {!loadCapsules().some(c => c.characterId === characterId) && <div className="env-card"><p>还没有和 TA 埋下的胶囊。</p></div>}
-          {loadCapsules().filter(c => c.characterId === characterId).sort((a, b) => a.openAt - b.openAt).map(c => {
+          {loadCapsules().filter(c => c.characterId === characterId && (!only || capsuleState(c) === only)).sort((a, b) => a.openAt - b.openAt).map(c => {
             const due = c.openAt <= Date.now();
             return (
               <div key={c.id} className="env-item">
-                {c.reply ? (<>
-                  <p className="env-title">{dayText(c.openAt)} 开启</p>
+                {c.reply ? (<Fold name={c.characterId} seal={who(c.characterId)} wax={c.wax} note={`${dayText(c.openAt)} 开启`} caption="已拆开，点开重读">
                   <LetterPaper heading="我当时写的" date={dayText(c.createdAt)} sign="我">{c.userLetter}</LetterPaper>
                   <LetterPaper heading={`${who(c.characterId)}当时写的`} date={dayText(c.createdAt)} sign={who(c.characterId)}>{c.charLetter}</LetterPaper>
                   <LetterPaper heading="拆开后的回应" date={dayText(c.openAt)} sign={who(c.characterId)}>{c.reply}</LetterPaper>
-                </>) : (
+                </Fold>) : (
                   <>
                   <div className="env-progress" aria-label="距离开启的进度"><i style={{ width: `${Math.min(100, Math.max(0, (Date.now() - c.createdAt) / Math.max(1, c.openAt - c.createdAt) * 100))}%` }} /></div>
                   <Envelope name={who(c.characterId)} wax={c.wax} busy={opening === c.id} disabled={Boolean(opening)}
