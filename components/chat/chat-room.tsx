@@ -6465,6 +6465,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                                     onIndex={i => setStackIndex(prev => ({ ...prev, [msg.id]: i }))}
                                                     renderCard={i => (
                                                         <MessageBubble
+                                                            renderText={renderDisplayText}
                                                             msg={stack[i]}
                                                             characterId={stack[i].senderCharacterId || session.contactId}
                                                             onUpdate={(updated) => setMessages(prev => prev.map(m => m.id === updated.id ? updated : m))}
@@ -6473,6 +6474,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                                 />
                                             ) : (
                                             <MessageBubble
+                                                renderText={renderDisplayText}
                                                 msg={renderMsg}
                                                 displayContent={msg.displayProjected ? undefined : bubbleDisplayContent}
                                                 charName={character?.name}

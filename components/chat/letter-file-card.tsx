@@ -10,12 +10,16 @@ import type { MemoryEntry } from "@/lib/memory-types";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-export function LetterFileCard({ msg, charName, userName, characterId }: { msg: ChatMessage; charName?: string; userName?: string; characterId?: string }) {
+export function LetterFileCard({ msg, charName, userName, characterId, renderText }: { msg: ChatMessage; charName?: string; userName?: string; characterId?: string; renderText?: (text: string, placement: 2) => string }) {
     const [open, setOpen] = useState(false);
-    const { fileKind, fileTitle = "", fileBody = "" } = msg.mediaData ?? {};
+    const { fileKind, fileTitle = "", fileBody: rawBody = "" } = msg.mediaData ?? {};
+    // 和普通气泡一样过一遍当前绑定的正则；美化正则常会包一层 ```html，去掉围栏
+    const shown = renderText ? renderText(rawBody, 2) : rawBody;
+    const fileBody = shown.replace(/```(?:html)?[ \t]*\n?/g, "").trim();
     const from = msg.senderName || charName || "TA";
     const to = userName || "你";
-    const isHtml = fileKind === "html";
+    // 信件被正则改成了网页代码时，也按网页打开
+    const isHtml = fileKind === "html" || /<(!doctype|html|style|div|section|table|details|span|p)\b/i.test(fileBody);
     const title = fileTitle || (isHtml ? "一个网页" : "一封信");
 
     const memory = characterId ? <FileMemory msg={msg} characterId={characterId} from={from} title={title} /> : null;
@@ -23,8 +27,16 @@ export function LetterFileCard({ msg, charName, userName, characterId }: { msg: 
     const bytes = new Blob([fileBody]).size;
     const size = bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
 
+    // 正文里的 [展开:标题]内容[/展开]：切开后依次是 正文、标题、内容、正文…
+    const pieces = fileBody.split(/\[展开[：:]([^\]\n]*)\]([\s\S]*?)(?:\[\/展开\]|$)/);
+    const letterHtml = pieces.map((p, i) => i % 3 === 0
+        ? `<div style="white-space:pre-wrap">${esc(p.trim())}</div>`
+        : i % 3 === 1 ? `<details><summary>${esc(p)}</summary><div style="white-space:pre-wrap">${esc(pieces[i + 1].trim())}</div></details>` : "").join("");
+
+    const webDoc = fileBody.replace(/\[展开[：:]([^\]\n]*)\]([\s\S]*?)(?:\[\/展开\]|$)/g, "<details><summary>$1</summary>$2</details>");
+
     const save = () => {
-        const doc = isHtml ? fileBody : `<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><body style="background:#fffdf8;max-width:36em;margin:auto;padding:32px;font:17px/2 serif"><p>To: ${esc(to)}<br>From: ${esc(from)}<br>Subject: ${esc(title)}</p><hr><div style="white-space:pre-wrap">${esc(fileBody)}</div>`;
+        const doc = isHtml ? webDoc : `<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><body style="background:#fffdf8;max-width:36em;margin:auto;padding:32px;font:17px/2 serif"><p>To: ${esc(to)}<br>From: ${esc(from)}<br>Subject: ${esc(title)}</p><hr>${letterHtml}`;
         const url = URL.createObjectURL(new Blob([doc], { type: "text/html" }));
         const a = document.createElement("a");
         a.href = url;
@@ -57,15 +69,26 @@ export function LetterFileCard({ msg, charName, userName, characterId }: { msg: 
                         <button type="button" aria-label="保存文件" onClick={save}><Download size={22} /></button>
                     </header>
                     {isHtml ? (<>
-                        // 不给 allow-same-origin：网页里的脚本读不到应用数据
-                        <iframe title={title} srcDoc={fileBody} sandbox="allow-scripts" style={{ flex: 1, width: "100%", border: 0 }} />
-                        <div style={{ padding: "0 22px 12px" }}>{memory}</div>
+                        <iframe title={title} srcDoc={webDoc} sandbox="allow-scripts" style={{ flex: 1, width: "100%", border: 0 }} />
+                        {/* 网页文件以阅读为主，记忆面板默认收起 */}
+                        <details style={{ padding: "8px 22px calc(env(safe-area-inset-bottom,0px) + 8px)", maxHeight: "50%", overflowY: "auto", flex: "none" }}>
+                            <summary style={{ fontSize: 14, color: "#8a8a8a" }}>记忆</summary>
+                            {memory}
+                        </details>
                     </>                    ) : (
                         <main>
                             <div className="mail-row"><span>To:</span><b>{to}</b></div>
                             <div className="mail-row"><span>From:</span><b>{from}</b></div>
                             <div className="mail-row"><span>Subject:</span><b>{title}</b></div>
-                            <div style={{ whiteSpace: "pre-wrap", lineHeight: 2, padding: "16px 0", fontSize: 16 }}>{fileBody}</div>
+                            <div style={{ lineHeight: 2, padding: "16px 0", fontSize: 16 }}>
+                                {pieces.map((p, i) => i % 3 === 0 ? (p.trim() && <div key={i} style={{ whiteSpace: "pre-wrap" }}>{p.trim()}</div>)
+                                    : i % 3 === 1 ? (
+                                        <details key={i} style={{ marginTop: 10, padding: "6px 14px", border: "1px solid #0000001a", borderRadius: 10, background: "#fbf6ea" }}>
+                                            <summary style={{ cursor: "pointer", fontWeight: 600 }}>{p}</summary>
+                                            <div style={{ whiteSpace: "pre-wrap", paddingTop: 6 }}>{pieces[i + 1].trim()}</div>
+                                        </details>
+                                    ) : null)}
+                            </div>
                             {memory}
                         </main>
                     )}
