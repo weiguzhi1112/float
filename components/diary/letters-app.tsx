@@ -1,4 +1,5 @@
 "use client";
+import { Circle, Star } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Chips, Desk, useDraft } from "./desk";
 import { Bookshelf, FIXED, addBook, inBook, loadBooks } from "./letter-shelf";
@@ -121,7 +122,7 @@ function LetterItem({ letter: l, name, color, boxes, open, answered, onToggle, o
     <div className="env-card" style={{ background: color }}>
       <button type="button" onClick={onToggle} aria-expanded={open}
         style={{ display: "block", width: "100%", border: 0, background: "none", color: "inherit", textAlign: "left", padding: 0 }}>
-        <b>{l.unread && "● "}{l.star && "★ "}{l.title || l.text.slice(0, 16)}</b><br />
+        <b>{l.unread && <Circle size={7} fill="currentColor" aria-label="未读" />} {l.star && <Star size={11} fill="currentColor" aria-label="收藏" />} {l.title || l.text.slice(0, 16)}</b><br />
         <small>{who}寄出 · {date}{l.box && ` · ${l.box}`}{answering && ` · ${name}正在回信…`}</small>
       </button>
       {l.from === "user" && !answered && !answering && <>

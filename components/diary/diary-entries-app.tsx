@@ -23,6 +23,7 @@ import {
   saveDiaryEntryFontScale,
   saveDiaryEntryTimerSettings,
 } from "@/lib/diary-entry-storage";
+import { downloadFile } from "@/lib/download-utils";
 import type { DiaryEntry, DiaryEntryBlock, DiaryEntryTimerSettings, DiaryEntryTrigger } from "@/lib/diary-entry-types";
 import { getThemeAssetDataUrl, saveThemeAssetFromBlob } from "@/lib/theme-storage";
 
@@ -119,6 +120,7 @@ export function DiaryEntriesApp({ onBack, onNotice }: DiaryEntriesAppProps) {
   const [settings, setSettings] = useState<DiaryEntryTimerSettings>(() => loadDiaryEntryTimerSettings());
   const [timerSettingsOpen, setTimerSettingsOpen] = useState(false);
   const [writePanelOpen, setWritePanelOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const [fontPanelOpen, setFontPanelOpen] = useState(false);
   const [activeEntry, setActiveEntry] = useState<DiaryEntry | null>(null);
   const [deleteCandidateEntry, setDeleteCandidateEntry] = useState<DiaryEntry | null>(null);
@@ -635,12 +637,32 @@ export function DiaryEntriesApp({ onBack, onNotice }: DiaryEntriesAppProps) {
       </header>
 
       <main ref={entryMainRef} className="diary-entry-main">
+        {entries.length > 0 && (() => {
+          const list = activeBook ? activeBook.entries : entries;
+          const exportText = () => void downloadFile(new Blob([list.map(e => `${e.title}\n${e.characterName} · ${formatEntryTime(e.createdAt)}\n\n${e.blocks.map(blockPlainText).filter(Boolean).join("\n") || e.body}`).join("\n\n————\n\n")], { type: "text/plain;charset=utf-8" }), `日记-${Date.now()}.txt`);
+          return (
+            <div className="diary-search">
+              <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={activeBook ? "搜这本日记" : "搜全部日记"} aria-label="搜索日记" />
+              <button type="button" onClick={exportText}>导出</button>
+            </div>
+          );
+        })()}
         {entries.length === 0 ? (
           <div className="diary-entry-empty">
             <NotebookPen size={34} strokeWidth={1.5} />
             <h2>还没有日记</h2>
             <p>让角色先写一篇，纸面会从这里开始铺开。</p>
             <button type="button" onClick={() => setWritePanelOpen(true)}>让TA写一篇</button>
+          </div>
+        ) : query.trim() ? (
+          <div className="diary-entry-list">
+            {(() => {
+              const word = query.trim().toLowerCase();
+              const found = (activeBook ? activeBook.entries : entries).filter(e => [e.title, e.characterName, e.body, ...e.blocks.map(blockPlainText)].join(" ").toLowerCase().includes(word));
+              return found.length ? found.map(entry => (
+                <button type="button" key={entry.id} className="diary-search-hit" onClick={() => setActiveEntry(entry)}><DiaryEntryCardContent entry={entry} /></button>
+              )) : <p className="diary-search-none">没有找到“{query.trim()}”</p>;
+            })()}
           </div>
         ) : activeBook ? (
           <div className="diary-entry-list">
@@ -830,6 +852,7 @@ function DiaryEntryCardContent({ entry }: { entry: DiaryEntry }) {
   const markers = getEntryMarkers(entry);
   return (
     <>
+      <span className="ic-date"><b>{new Date(entry.createdAt).getDate()}</b>{new Date(entry.createdAt).getMonth() + 1}月</span>
       <span className="diary-entry-card-kicker">DIARY</span>
       {markers.length > 0 ? (
         <span className="diary-entry-card-markers">

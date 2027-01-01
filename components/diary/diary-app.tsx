@@ -12,21 +12,25 @@ import { loadCharacters } from "@/lib/character-storage";
 import { LettersApp } from "./letters-app";
 import { loadLetters } from "@/lib/letters";
 import { useState } from "react";
+import { kvGet } from "@/lib/kv-db";
 import { HolidayCardApp } from "@/components/holiday-cards";
 import { PhotoBoothApp } from "./photo-booth-app";
 import { KeepsakeApp } from "./keepsake-apps";
 import { BookOpenText, Mail, Camera, BarChart3, ChevronLeft, ChevronRight, Gift, Hourglass, ListChecks, NotebookPen } from "lucide-react";
 
 import { DiaryEntriesApp } from "./diary-entries-app";
+import { ICityApp } from "./icity-app";
+import { loadDiaryEntries } from "@/lib/diary-entry-storage";
 
 type DiaryAppProps = {
   onClose: () => void;
   onNotice?: (message: string) => void;
 };
 
-type DiaryView = "letters" | "exchange" | "wishlist" | "capsule" | "booth" | "report" | "holiday" | "home" | "entries";
+type DiaryView = "letters" | "exchange" | "wishlist" | "capsule" | "booth" | "report" | "holiday" | "home" | "entries" | "icity";
 
 const ENTRIES = [
+  { view: "icity", label: "icity", hint: "我自己的日记", Icon: NotebookPen },
   { view: "letters", label: "信箱", hint: "给每个人单独写信", Icon: Mail },
   { view: "exchange", label: "交换日记", hint: "一人一篇，轮流写", Icon: NotebookPen },
   { view: "capsule", label: "时间胶囊", hint: "各写一封信，到期再拆", Icon: Hourglass },
@@ -40,6 +44,11 @@ export function DiaryApp({ onClose, onNotice }: DiaryAppProps) {
   const [view, setView] = useState<DiaryView>("home");
   const [sulkOn, setSulkOn] = useState(() => loadSulk().enabled);
   const now = new Date();
+  const all = view === "home" ? [...loadDiaryEntries()].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()) : [];
+  const latest = all[0];
+  const written = new Set(all.map(e => new Date(e.createdAt).toDateString()));
+  const blanks = (new Date(now.getFullYear(), now.getMonth(), 1).getDay() + 6) % 7; // 周一开头
+  const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
 
   // 首页直接写出有什么在等着处理；没有就显示原来的说明
   const status = (target: DiaryView) => {
@@ -94,41 +103,55 @@ export function DiaryApp({ onClose, onNotice }: DiaryAppProps) {
     return <HolidayCardApp onBack={() => setView("home")} />;
   }
 
+  if (view === "icity") {
+    return <ICityApp onBack={() => setView("home")} />;
+  }
+
   if (view === "entries") {
     return <DiaryEntriesApp onBack={() => setView("home")} onNotice={onNotice} />;
   }
 
+  const names = new Map(loadCharacters().map(c => [c.id, c.name]));
+  let mine: { id: string; text: string; at: number; sealed?: boolean; who?: string }[] = [];
+  try { mine = JSON.parse(kvGet("icity-posts-v1") || "[]"); } catch {}
+  // 日记、icity、来信、胶囊、愿望按时间串成一条
+  const stream = [
+    ...all.map(e => ({ key: `d${e.id}`, view: "entries" as const, who: e.characterName, kind: "日记", text: e.title, at: new Date(e.createdAt).getTime() })),
+    ...mine.filter(p => !p.sealed).map(p => ({ key: `i${p.id}`, view: "icity" as const, who: p.who ? names.get(p.who) ?? "" : "我", kind: "icity", text: p.text, at: p.at })),
+    ...loadLetters().filter(l => names.has(l.characterId)).map(l => ({ key: `l${l.id}`, view: "letters" as const, who: l.from === "user" ? "我" : names.get(l.characterId)!, kind: "信", text: l.title || l.text, at: l.createdAt })),
+    ...loadCapsules().filter(c => names.has(c.characterId)).map(c => ({ key: `c${c.id}`, view: "capsule" as const, who: names.get(c.characterId)!, kind: "胶囊", text: c.openAt > Date.now() ? "还没到开启的日子" : "可以拆开了", at: c.createdAt })),
+    ...loadWishes().filter(w => !w.removed && names.has(w.characterId)).map(w => ({ key: `w${w.id}`, view: "wishlist" as const, who: names.get(w.characterId)!, kind: "愿望", text: w.text, at: new Date(w.createdAt).getTime() })),
+  ].sort((a, b) => b.at - a.at).slice(0, 6);
+
   return (
-    <section className="diary-app">
-      <header className="diary-app-header">
-        <button type="button" className="diary-icon-btn" onClick={onClose} aria-label="返回桌面">
-          <ChevronLeft size={20} />
-        </button>
-        <div>
-          <h1>手记</h1>
-          <p>记录角色留下的话</p>
-        </div>
-        <span className="diary-header-spacer" />
+    <section className="diary-app mg">
+      <header className="mg-top">
+        <button type="button" onClick={onClose} aria-label="返回桌面"><ChevronLeft size={20} strokeWidth={1.25} /></button>
+        <span>{now.getFullYear()}</span>
       </header>
 
-      <main className="diary-home diary-index">
-        <button type="button" className="diary-cover" onClick={() => setView("entries")}>
-          <span className="diary-cover-date">
-            <strong>{now.getDate()}</strong>
-            <span>{now.toLocaleDateString("zh-CN", { month: "long" })}<br />{now.toLocaleDateString("zh-CN", { weekday: "long" })}</span>
-          </span>
-          <span className="diary-cover-title">
-            <BookOpenText size={22} strokeWidth={1.4} />
-            <span><b>日记</b><small>角色写下的纸页和片段</small></span>
-          </span>
-        </button>
+      <main className="mg-main">
+        <div className="mg-mast">
+          <h1>手记</h1>
+          <p><strong>{now.getDate()}</strong>{now.toLocaleDateString("zh-CN", { month: "long" })}<br />{now.toLocaleDateString("zh-CN", { weekday: "long" })}</p>
+        </div>
 
-        <nav className="diary-toc">
-          {ENTRIES.map(({ view: target, label, hint, Icon }) => (
+        <div className="mg-stream">
+          {stream.map(item => (
+            <button type="button" key={item.key} onClick={() => setView(item.view)}>
+              <small>{item.who}　{item.kind}　{new Date(item.at).getMonth() + 1}.{new Date(item.at).getDate()}</small>
+              <span>{item.text.slice(0, 48)}</span>
+            </button>
+          ))}
+          {!stream.length && <p>这里还很安静。</p>}
+        </div>
+
+        <nav className="mg-index">
+          {[{ view: "entries" as const, label: "日记", hint: "角色写下的纸页", Icon: BookOpenText }, ...ENTRIES].map(({ view: target, label, Icon }) => (
             <button type="button" key={target} onClick={() => setView(target)}>
-              <Icon size={20} strokeWidth={1.4} />
-              <span><b>{label}</b><small>{status(target) || hint}</small></span>
-              <ChevronRight size={16} strokeWidth={1.4} />
+              <Icon size={16} strokeWidth={1.1} />
+              <b>{label}</b>
+              <small>{status(target)}</small>
             </button>
           ))}
         </nav>

@@ -14,6 +14,7 @@ export function WishlistApp({ onBack, onNotice }: { onBack: () => void; onNotice
   const [busy, setBusy] = useState("");
   const [timing, setTiming] = useState("");
   const [, setTick] = useState(0);
+  const [query, setQuery] = useState("");
   const refresh = () => setTick(t => t + 1);
   useEffect(() => { scanWishes(); refresh(); }, []);
 
@@ -24,7 +25,7 @@ export function WishlistApp({ onBack, onNotice }: { onBack: () => void; onNotice
     finally { setBusy(""); refresh(); }
   };
   const all = loadWishes().filter(w => !w.removed && w.characterId === charId).sort((a, b) => Number(Boolean(a.doneAt)) - Number(Boolean(b.doneAt)) || b.createdAt.localeCompare(a.createdAt));
-  const list = all.filter(w => filter === "全部" || (filter === "做到了") === Boolean(w.doneAt));
+  const list = all.filter(w => w.text.includes(query.trim()) && (filter === "全部" || (filter === "做到了") === Boolean(w.doneAt)));
 
   return (
     <Desk title="愿望清单" hint="聊天里说过的“下次”" onBack={onBack}>
@@ -44,6 +45,7 @@ export function WishlistApp({ onBack, onNotice }: { onBack: () => void; onNotice
           ))}
         </div>
       </div>}
+      {all.length > 5 && <div className="env-desk"><input aria-label="搜索愿望" value={query} onChange={e => setQuery(e.target.value)} placeholder="搜一搜愿望" /></div>}
       {!list.length && <div className="env-card"><p>这里还空着。写一条，或在聊天里说“下次想去海边”。</p></div>}
       {list.map(w => (
         <div key={w.id} className="env-card">
