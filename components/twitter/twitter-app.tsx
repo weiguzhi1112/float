@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { BarChart3, Globe, Bell, List, Mail, Moon, Sun, Bookmark, Contact, FileText, Globe2, Home, PenLine, Search, Settings, User, UsersRound } from "lucide-react";
 import { hydrateKvDb, kvGet, kvSet } from "@/lib/kv-db";
 import { TwitterError } from "@/lib/twitter-service";
+import { ExtrasPage, useScheduledPosts } from "./tw-extras";
+import { PlayPage } from "./tw-play";
 import { setTwitterForeground } from "@/lib/twitter-agent-service";
 import { listWorlds, worldAccounts } from "@/lib/twitter-queries";
 import type { TwWorld } from "@/lib/twitter-types";
@@ -61,6 +63,7 @@ function WorldShell({ world, prefs, update, onClose }: { world: TwWorld; prefs: 
     const [drawer, setDrawer] = useState(false);
     const [notice, setNotice] = useState("");
     const seq = useRef(0);
+    useScheduledPosts();
     const layers = useRef<Partial<Record<Tab, HTMLDivElement | null>>>({});
 
     useEffect(() => {
@@ -124,6 +127,8 @@ function WorldShell({ world, prefs, update, onClose }: { world: TwWorld; prefs: 
             case "ai": return <AiPage />;
             case "npcs": return <NpcsPage />;
             case "bookmarks": return <BookmarksPage />;
+            case "extras": return <ExtrasPage />;
+            case "play": return <PlayPage />;
             case "drafts": return <DraftsPage />;
             case "worlds": return <WorldsPage onDeleted={id => { if (id === world.id) update({ worldId: undefined }); }} />;
             case "create": return <CreateWorldForm onCancel={ctx.back} onExit={onClose} onCreated={w => update({ worldId: w.id })} />;
@@ -185,6 +190,8 @@ function WorldShell({ world, prefs, update, onClose }: { world: TwWorld; prefs: 
                         <button type="button" onClick={() => go({ page: "stats" })}><BarChart3 size={21} />账号数据</button>
                         <button type="button" onClick={() => go({ page: "lists" })}><List size={21} />列表</button>
                         <button type="button" onClick={() => go({ page: "bookmarks" })}><Bookmark size={21} />收藏</button>
+                        <button type="button" onClick={() => go({ page: "extras" })}><Bookmark size={21} />定时与回忆</button>
+                        <button type="button" onClick={() => go({ page: "play" })}><Bookmark size={21} />玩法</button>
                         <button type="button" onClick={() => go({ page: "drafts" })}><FileText size={21} />草稿</button>
                         <button type="button" onClick={() => go({ page: "worlds" })}><Globe2 size={21} />世界</button>
                         <button type="button" onClick={() => go({ page: "settings" })}><Settings size={21} />设置</button>

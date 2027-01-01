@@ -118,3 +118,10 @@ export function startTwitterAgentService(): void {
     stopTimer = bgSetInterval(safeTick, TICK_MS);
 }
 export function stopTwitterAgentService(): void { stopTimer?.(); stopTimer = null; }
+
+/** 玩法页用的一次性生成，走和评论区同一套接口与世界观 */
+export function askTwitterModel(world: TwWorld, system: string, user: string) {
+    const api = resolveTwitterApi(world.characterId);
+    if (!api) throw new Error("还没有可用的模型接口");
+    return makeDeps(world, api).llm([{ role: "system", content: system }, { role: "user", content: user }], "Twitter 评论区", 2000);
+}

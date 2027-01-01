@@ -24,9 +24,9 @@ export function memoirStart(index: number, roleOf: (i: number) => string, timeOf
     return asked >= 0 && roleOf(asked) === "user" ? runStart(asked) : start;
 }
 
-type Props = { startOf: (i: number) => number; total: number; isIncoming: (i: number) => boolean; lengthOf: (i: number) => number; onState: (s: MemoirState | null) => void; onClose: () => void };
+type Props = { typedOf: (i: number) => string; readInput: () => string; writeInput: (text: string) => void; startOf: (i: number) => number; total: number; isIncoming: (i: number) => boolean; lengthOf: (i: number) => number; onState: (s: MemoirState | null) => void; onClose: () => void };
 
-export function MemoirReplay({ startOf, total, isIncoming, lengthOf, onState, onClose }: Props) {
+export function MemoirReplay({ typedOf, readInput, writeInput, startOf, total, isIncoming, lengthOf, onState, onClose }: Props) {
     const [count, setCount] = useState(Math.min(20, total));
     const [pause, setPause] = useState(1.5);
     const [byLength, setByLength] = useState(true);
@@ -38,9 +38,11 @@ export function MemoirReplay({ startOf, total, isIncoming, lengthOf, onState, on
     const recorder = useRef<MediaRecorder | null>(null);
     const from = startOf(total - count);
     const playing = total - from; // 实际回放条数，可能比滑块选的多几条
+    const draft = useRef<string | null>(null); // 回放前输入框里没发的话，结束后还回去
+    const restoreDraft = () => { if (draft.current !== null) writeInput(draft.current); draft.current = null; };
     const stopRecording = () => { if (recorder.current?.state === "recording") recorder.current.stop(); recorder.current = null; };
 
-    useEffect(() => () => { stopRecording(); onState(null); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => () => { stopRecording(); restoreDraft(); onState(null); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
         if (phase !== "countdown") return;
@@ -51,14 +53,21 @@ export function MemoirReplay({ startOf, total, isIncoming, lengthOf, onState, on
     useEffect(() => {
         if (phase !== "play") return;
         if (shown >= playing) {
-            const timer = setTimeout(() => { stopRecording(); setPhase("done"); }, 2000);
+            const timer = setTimeout(() => { stopRecording(); restoreDraft(); setPhase("done"); }, 2000);
             return () => clearTimeout(timer);
         }
         const next = from + shown;
         const wait = pause * 1000 + (byLength ? Math.min(3000, lengthOf(next) * 60) : 0);
         onState({ from, shown, typing: isIncoming(next) });
-        const timer = setTimeout(() => { onState({ from, shown: shown + 1, typing: false }); setShown(shown + 1); }, wait);
-        return () => clearTimeout(timer);
+        // 我发的文字消息：先在输入框里逐字打出来，再“发送”
+        const chars = Array.from(typedOf(next));
+        const typingMs = Math.min(8000, chars.length * 140);
+        const began = Date.now();
+        const typer = chars.length ? setInterval(() => writeInput(chars.slice(0, Math.ceil(chars.length * Math.min(1, (Date.now() - began) / typingMs))).join("")), 70) : undefined;
+        if (chars.length) writeInput("");
+        const total_ = chars.length ? pause * 1000 + typingMs : wait;
+        const timer = setTimeout(() => { if (chars.length) writeInput(""); onState({ from, shown: shown + 1, typing: false }); setShown(shown + 1); }, total_);
+        return () => { clearTimeout(timer); clearInterval(typer); };
     }, [phase, shown]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const start = async () => {
@@ -77,10 +86,12 @@ export function MemoirReplay({ startOf, total, isIncoming, lengthOf, onState, on
                 recorder.current = rec;
             } catch { return; } // 没同意录屏就留在设置页
         }
+        draft.current ??= readInput();
+        writeInput("");
         onState({ from, shown: 0, typing: false });
         setShown(0); setLeft(3); setPhase("countdown");
     };
-    const exit = () => { stopRecording(); onState(null); onClose(); };
+    const exit = () => { stopRecording(); restoreDraft(); onState(null); onClose(); };
 
     const card = "w-[84%] max-w-[320px] rounded-2xl bg-neutral-900/95 p-4 text-white text-sm flex flex-col gap-3";
     const main = "rounded-full bg-white text-black py-2 font-bold";

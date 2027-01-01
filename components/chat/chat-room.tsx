@@ -559,6 +559,8 @@ type RichModalKind = "photo_task" | "focus" | "live_typing" | "camera" | "phone_
 type ChatTextInputHandle = {
     appendText: (text: string, options?: { focus?: boolean }) => void;
     clear: () => void;
+    getText: () => string;
+    setText: (text: string) => void;
 };
 type OfflineTextInputHandle = {
     clear: () => void;
@@ -786,11 +788,13 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
 
     useImperativeHandle(ref, () => ({
         appendText,
+        getText: () => inputText,
+        setText: setInputText,
         clear: () => {
             setInputText("");
             resetTextareaHeight();
         },
-    }), [appendText]);
+    }), [appendText, inputText]);
 
     const [subject, setSubject] = useState("");
     const sendWithSubject = (text: string, autoReply?: boolean) => {
@@ -6712,6 +6716,9 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                     startOf={i => memoirStart(i, j => uiRole(projectedMessages[j]), j => Date.parse(projectedMessages[j].createdAt))}
                     isIncoming={i => projectedMessages[i] ? uiRole(projectedMessages[i]) === "assistant" : false}
                     lengthOf={i => projectedMessages[i]?.content.length ?? 0}
+                    typedOf={i => { const m = projectedMessages[i]; return m && uiRole(m) === "user" && !m.mediaType ? m.content : ""; }}
+                    readInput={() => chatTextInputRef.current?.getText() ?? ""}
+                    writeInput={text => chatTextInputRef.current?.setText(text)}
                     onState={state => {
                         setMemoir(state);
                         requestAnimationFrame(() => { const el = scrollRef.current; if (el) el.scrollTop = el.scrollHeight; });
