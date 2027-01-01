@@ -98,17 +98,23 @@ function isOneLine(el: Element): boolean {
     if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent?.trim())) return false;
     const walker = doc.createTreeWalker(el, 4 /* 只看文字节点 */);
     const range = doc.createRange();
-    let top = -Infinity;
-    let bottom = Infinity;
+    // 不能用“各段矩形有没有重叠”来判断：中文字体的文字框常比行高高，相邻两行也会重叠
+    let first = Infinity;
+    let last = -Infinity;
+    let size = Infinity;
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         if (!node.textContent?.trim()) continue;
         range.selectNodeContents(node);
         for (const rect of range.getClientRects()) {
-            top = Math.max(top, rect.top);
-            bottom = Math.min(bottom, rect.bottom);
+            if (!rect.width || !rect.height) continue;
+            const middle = rect.top + rect.height / 2;
+            first = Math.min(first, middle);
+            last = Math.max(last, middle);
+            size = Math.min(size, rect.height);
         }
     }
-    return top < bottom;
+    // 同一行里大小字号的中线很接近；换行后中线至少差一个行高
+    return last - first < size / 2;
 }
 
 /** 伪元素文字是否该保持单行：行内的跟随本体，成块的看自身高度 */
