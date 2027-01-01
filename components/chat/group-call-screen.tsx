@@ -16,6 +16,7 @@ import { saveCallAudio } from "@/lib/call-record";
 import { TranscriptEditor } from "./transcript-editor";
 import { CallMiniWindow } from "./call-mini-window";
 import { suspendKeepAliveForCall, resumeKeepAliveAfterCall } from "@/lib/use-weixin-bridge";
+import { stripSpeechTags } from "@/lib/speech-tags";
 import { BilingualTextBlock } from "./message-bubble";
 import { splitBilingualText } from "@/lib/bilingual-text";
 import { NarrationToggle } from "./narration-toggle";
@@ -793,7 +794,7 @@ export function GroupCallScreen({ type, session, characters, onEnd, initiator = 
                     image={voiceBgResolved || characters[0]?.avatar || ""}
                     name="群通话"
                     label="返回群通话"
-                    message={latest && { id: latest.id, text: latest.senderName ? `${latest.senderName}：${latest.text}` : latest.text }}
+                    message={latest && { id: latest.id, text: latest.senderName ? `${latest.senderName}：${stripSpeechTags(latest.text)}` : stripSpeechTags(latest.text) }}
                     onRestore={onRestore}
                 />
                 <TranscriptEditor hold={holdInput} />

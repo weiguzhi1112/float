@@ -8,6 +8,7 @@ import { LivePhoto } from "./live-photo";
 import { useState, useEffect, useCallback, useRef, useMemo, memo } from "react";
 import { kvGet } from "@/lib/kv-db";
 import { findVoiceFavorite } from "@/lib/voice-favorites";
+import { stripSpeechTags } from "@/lib/speech-tags";
 import { findCustomStickerByName, resolveCustomStickerUrl } from "@/lib/custom-sticker-storage";
 import { isMediaStoreRef, loadMediaObjectUrl } from "@/lib/media-cache-storage";
 import { getChatImageFromIndexedDB } from "@/lib/chat-asset-storage";
@@ -642,7 +643,7 @@ export const BilingualTextBlock = memo(function BilingualTextBlock({
     defaultExpanded?: boolean;
     htmlFrameVariant?: ChatHtmlFrameVariant;
 }) {
-    const bilingual = splitBilingualText(text);
+    const bilingual = splitBilingualText(stripSpeechTags(text));
     const [expanded, setExpanded] = useState(defaultExpanded);
     useEffect(() => {
         setExpanded(defaultExpanded);

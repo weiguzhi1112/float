@@ -23,8 +23,9 @@ type Space = {
     id: string; since: string; posts: Post[];
     days: { name: string; date: string }[];
     checks: { date: string; mood: string; reply: string }[];
-    quiz: { date: string; q: string; ta: string; me?: string }[];
+    quiz: { date: string; q: string; ta: string; me?: string; react?: string }[];
     letters: string[]; done?: string[]; wishes?: string[]; misses?: { at: number; reply: string }[];
+    doneAt?: Record<string, string>; greets?: { date: string; name: string; text: string }[];
     capsules?: { at: number; open: string; mine: string; ta?: string }[]; invite?: { wish: string; reply: string };
 };
 
@@ -131,12 +132,17 @@ export function CoupleSpaceApp({ onClose, initialPick }: { onClose: () => void; 
             update(c.id, x => x.posts.find(p => p.at === post.at)?.comments.push({ by: "ta", text: reply })));
     };
 
+    const askComment = (p: Post) => ask(`用户发过动态：「${p.text || "（一张照片，你还看不到内容）"}」。以恋人身份评论一句。`, reply =>
+        update(c!.id, x => x.posts.find(y => y.at === p.at)?.comments.push({ by: "ta", text: reply })));
+    const reactQuiz = (q: string, ta: string, me: string, day: string) => ask(`默契问答「${q}」揭晓了。你的答案：「${ta}」，用户的答案：「${me}」。对照两个答案回应一两句。`, reply =>
+        update(c!.id, x => { const z = x.quiz.find(y => y.date === day); if (z) z.react = reply; }));
+
     const comment = (p: Post) => {
         const mine = (drafts[p.at] ?? "").trim();
         if (!c || !mine || busy) return;
         update(c.id, x => x.posts.find(y => y.at === p.at)?.comments.push({ by: "me", text: mine }));
         setDrafts(d => ({ ...d, [p.at]: "" }));
-        ask(`动态「${p.text}」下，用户评论：「${mine}」。回复一句。`, reply =>
+        ask(`动态「${p.text || "一张照片"}」下${p.comments.length ? `，之前的评论：${p.comments.slice(-6).map(m => `${m.by === "me" ? "用户" : "你"}：${m.text}`).join("；")}。` : "，"}用户评论：「${mine}」。接着回复一句。`, reply =>
             update(c.id, x => x.posts.find(y => y.at === p.at)?.comments.push({ by: "ta", text: reply })));
     };
 
@@ -167,6 +173,8 @@ export function CoupleSpaceApp({ onClose, initialPick }: { onClose: () => void; 
     const memories = s ? [
         ...s.posts.map(p => ({ day: ymd(new Date(p.at)), kind: p.by === "me" ? "我发了动态" : "TA 发了动态", text: p.text || "一张照片" })),
         ...s.checks.map(x => ({ day: x.date, kind: `打卡 · ${x.mood}`, text: x.reply })),
+        ...Object.entries(s.doneAt ?? {}).map(([w, day]) => ({ day, kind: "一起完成了心愿", text: w })),
+        ...(s.greets ?? []).map(g => ({ day: g.date, kind: g.name, text: g.text })),
         ...s.quiz.filter(x => x.me).map(x => ({ day: x.date, kind: "默契问答", text: x.q })),
         ...(s.misses ?? []).map(m => ({ day: ymd(new Date(m.at)), kind: "想你了", text: m.reply })),
         ...loadCapsules().filter(k => k.characterId === s.id && k.reply).map(k => ({ day: ymd(new Date(k.openAt)), kind: "时间胶囊开启", text: k.reply! })),
@@ -181,6 +189,10 @@ export function CoupleSpaceApp({ onClose, initialPick }: { onClose: () => void; 
     const checked = s?.checks.find(x => x.date === ymd());
     const todayQuiz = s?.quiz.find(x => x.date === ymd());
     const answered = s?.quiz.filter(x => x.me) ?? [];
+
+    // 今天到日子的纪念日和里程碑
+    const together = s ? gap(s.since) + 1 : 0;
+    const todays = s ? [...s.days.filter(d => until(d.date) === 0).map(d => d.name), ...(together > 1 && (together % 100 === 0 || together % 365 === 0) ? [together % 365 === 0 ? `在一起 ${together / 365} 周年` : `在一起 ${together} 天`] : [])] : [];
 
     // 以下全部用应用「设置」页的组件和类名
     const who = (by: "me" | "ta") => by === "me" ? "我" : c!.name;
@@ -231,6 +243,10 @@ export function CoupleSpaceApp({ onClose, initialPick }: { onClose: () => void; 
                 {row("想你一下", () => ask("用户刚在情侣空间点了「想你一下」。以恋人身份回应一句。", reply => update(c.id, x => { x.misses = [{ at: Date.now(), reply }, ...(x.misses ?? [])].slice(0, 100); })), missToday[0] ? `今天 ${missToday.length} 次 · ${missToday[0].reply}` : undefined, busy)}
             </div>
             {section("今天")}
+            {todays.map(name => {
+                const greet = s.greets?.find(g => g.date === ymd() && g.name === name);
+                return <div className="menu-group" key={name}>{greet ? text_(`今天是${name}`, greet.text) : row(`今天是${name}`, () => ask(`今天是你们的「${name}」。以恋人身份说几句。`, reply => update(c.id, x => { x.greets = [{ date: ymd(), name, text: reply }, ...(x.greets ?? [])].slice(0, 100); })), "听听 TA 想说什么", busy)}</div>;
+            })}
             <MenuGroup items={[
                 { icon: CalendarCheck, label: "打卡", desc: checked ? "已完成" : "去完成", onClick: () => go("打卡") },
                 { icon: BookHeart, label: "默契一问", desc: todayQuiz?.me ? "已完成" : "去完成", onClick: () => go("默契") },
@@ -271,6 +287,7 @@ export function CoupleSpaceApp({ onClose, initialPick }: { onClose: () => void; 
                     <span className="tool"><MessageCircle size={18} />{p.comments.length || "评论"}</span>
                 </div>
                 {p.comments.length > 0 && <div className="talk">{p.comments.map((m, i) => <p key={i}><b>{who(m.by)}</b>　{m.text}</p>)}</div>}
+                {p.by === "me" && !p.comments.some(m => m.by === "ta") && <button type="button" className="ui-link-btn" disabled={busy} onClick={() => askComment(p)}>让 TA 评论</button>}
                 <div className="reply">
                     <input value={drafts[p.at] ?? ""} placeholder="写评论" aria-label="写评论" onChange={e => setDrafts(d => ({ ...d, [p.at]: e.target.value }))} onKeyDown={e => e.key === "Enter" && !e.nativeEvent.isComposing && comment(p)} />
                     <button type="button" className="tool" aria-label="发送评论" disabled={busy || !drafts[p.at]?.trim()} onClick={() => comment(p)}><ArrowUp size={18} /></button>
@@ -310,9 +327,9 @@ export function CoupleSpaceApp({ onClose, initialPick }: { onClose: () => void; 
             {note(`TA 先答好封起来，你答完才揭晓。已答 ${answered.length} 题。`)}
             {s.quiz.map(x => <div className="menu-group" key={x.date}>
                 {text_(x.q, x.date)}
-                {x.me ? <>{text_("我", x.me)}{text_(c.name, x.ta)}</> : <div className="menu-item">
+                {x.me ? <>{text_("我", x.me)}{text_(c.name, x.ta)}{x.react ? text_(`${c.name} 看完说`, x.react) : row("听听 TA 怎么说", () => reactQuiz(x.q, x.ta, x.me!, x.date), undefined, busy)}</> : <div className="menu-item">
                     {input(answers[x.date] ?? "", v => setAnswers(a => ({ ...a, [x.date]: v })), "你的答案")}
-                    <button type="button" className="ui-btn ui-btn-action" onClick={() => { const mine = answers[x.date]?.trim(); if (mine) update(c.id, y => { const z = y.quiz.find(q => q.date === x.date); if (z) z.me = mine; }); }}>揭晓</button>
+                    <button type="button" className="ui-btn ui-btn-action" onClick={() => { const mine = answers[x.date]?.trim(); if (mine) update(c.id, y => { const z = y.quiz.find(q => q.date === x.date); if (z) z.me = mine; }); reactQuiz(x.q, x.ta, mine, x.date); }}>揭晓</button>
                 </div>}
             </div>)}
         </>}
@@ -337,8 +354,12 @@ export function CoupleSpaceApp({ onClose, initialPick }: { onClose: () => void; 
                     <div className="menu-group">{items.map(w => {
                         const on = !!s.done?.includes(w);
                         return <div className="menu-item wish" key={w}>
-                            <button type="button" role="checkbox" aria-checked={on} onClick={() => update(c.id, x => { x.done = on ? (x.done ?? []).filter(d => d !== w) : [...(x.done ?? []), w]; })}>{on ? <CircleCheck size={20} /> : <Circle size={20} />}<span className="menu-label">{w}</span></button>
-                            {s.wishes?.includes(w) && <button type="button" className="tool" aria-label={`删除${w}`} onClick={() => update(c.id, x => { x.wishes = x.wishes?.filter(v => v !== w); x.done = x.done?.filter(v => v !== w); })}><Trash2 size={16} /></button>}
+                            <button type="button" role="checkbox" aria-checked={on} onClick={() => update(c.id, x => {
+                                x.done = on ? (x.done ?? []).filter(d => d !== w) : [...(x.done ?? []), w];
+                                x.doneAt = { ...x.doneAt, [w]: ymd() };
+                                if (on) delete x.doneAt[w];
+                            })}>{on ? <CircleCheck size={20} /> : <Circle size={20} />}<span className="menu-label">{w}</span></button>
+                            {s.wishes?.includes(w) && <button type="button" className="tool" aria-label={`删除${w}`} onClick={() => update(c.id, x => { x.wishes = x.wishes?.filter(v => v !== w); x.done = x.done?.filter(v => v !== w); delete x.doneAt?.[w]; })}><Trash2 size={16} /></button>}
                         </div>;
                     })}</div>
                 </Fragment>)}
@@ -354,7 +375,7 @@ export function CoupleSpaceApp({ onClose, initialPick }: { onClose: () => void; 
                 {text_(milestone(gap(s.since) + 1).name, `还有 ${milestone(gap(s.since) + 1).left} 天`)}
                 {s.days.map((d, i) => ({ d, i })).sort((a, b) => until(a.d.date) - until(b.d.date)).map(({ d, i }) => <div className="menu-item" key={i}>
                     <div className="menu-label-group"><span className="menu-label">{d.name}</span><span className="menu-desc">{d.date} · {until(d.date) ? `还有 ${until(d.date)} 天` : "就是今天"}</span></div>
-                    <button type="button" className="ui-link-btn" onClick={() => update(c.id, x => { x.days.splice(i, 1); })}>删除</button>
+                    <button type="button" className="ui-link-btn" onClick={() => window.confirm(`删除纪念日「${d.name}」？`) && update(c.id, x => { x.days.splice(i, 1); })}>删除</button>
                 </div>)}
             </div>
         </>}
