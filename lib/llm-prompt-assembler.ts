@@ -1,3 +1,4 @@
+import { kvGet } from "./kv-db";
 import { narrationPrompt } from "./call-narration";
 import { getChatPrefs } from "./chat-prefs";
 import { recentSmsForChat } from "./sms-context";
@@ -556,6 +557,7 @@ function pushChronologicalShortTermBlocks(params: {
         }
 
         if (msg.subtext) body = `${body}\n（潜台词：${msg.subtext}。这是我没说出口的心思，请体会后自然回应，不要当成我直接说出的话）`;
+        body += sentEffectNote(msg.id);
 
         if (!body.trim() && !imageUrl) return;
 
@@ -1022,6 +1024,7 @@ export function assemblePromptPayload(input: AssemblerInput): LLMMessage[] {
             }
 
             if (msg.subtext) body = `${body}\n（潜台词：${msg.subtext}。这是我没说出口的心思，请体会后自然回应，不要当成我直接说出的话）`;
+            body += sentEffectNote(msg.id);
 
             if (!body.trim() && !imageUrl) return;
             const isAssistantImage = imageUrl && msg.role === "assistant" && msg.mediaType === "media_file";
@@ -1208,6 +1211,14 @@ const LETTER_FILE_PROMPT = `### 发文件
 // ── Rich Media History Formatting ──────────────────────────
 
 /** Format a rich-media message as bracket text for LLM context. */
+/** 让角色知道这条是带全屏特效发来的 */
+function sentEffectNote(id: string): string {
+    const raw = kvGet(`chat-echo-sent:${id}`);
+    if (!raw) return "";
+    const name = /fireworks/.test(raw) ? "全屏烟花" : /hearts/.test(raw) ? "全屏爱心" : /confetti/.test(raw) ? "全屏礼花" : "文字铺满屏幕";
+    return `\n（我这条是带“${name}”特效发的，你在屏幕上看到了。想回敬的话，可以单独发一条以 💬 结尾的短消息让文字铺屏）`;
+}
+
 export function formatRichMediaForHistory(msg: ChatMessage, userName: string, charName: string, isGroup?: boolean): string {
     const d = msg.mediaData;
     switch (msg.mediaType) {

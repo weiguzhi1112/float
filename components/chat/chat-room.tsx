@@ -169,6 +169,15 @@ function sameImageRun(a: ChatMessage, b: ChatMessage | undefined): boolean {
     return isStackableImage(a) && isStackableImage(b) && a.role === b!.role && a.senderCharacterId === b!.senderCharacterId;
 }
 
+/** 全屏发送时记下的特效；旧版本只记了 "1"，按铺屏处理 */
+function readSentEffect(id: string, content: string): { effect: "echo" | "fireworks" | "hearts" | "confetti"; emojis: string } {
+    try {
+        const fx = JSON.parse(kvGet(`chat-echo-sent:${id}`) || "");
+        if (fx?.effect) return fx;
+    } catch { /* 读不出就按铺屏 */ }
+    return { effect: "echo", emojis: content };
+}
+
 function uiRole(msg: ChatMessage): string {
     if (msg.role === "system" || ACTION_MEDIA_TYPES.has(msg.mediaType || "")) return "system";
     if (isCallSysMsg(msg)) return "system";
@@ -686,7 +695,7 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
     customPlusActions: RegisteredCustomAppChatPlusAction[];
     onClearQuote: () => void;
     onToggleOfflineMode: () => void;
-    onEcho: (text: string) => void;
+    onEcho: (text: string, effect: "echo" | "fireworks" | "hearts" | "confetti", words: string) => void;
     wechat: boolean;
     paperName?: string;
     onToggleWechat: () => void;
@@ -799,6 +808,14 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
     }), [appendText, inputText]);
 
     const [subject, setSubject] = useState("");
+    const [picked, setPicked] = useState(""); // 输入框里长按选中的文字
+    const [fxOpen, setFxOpen] = useState(false);
+    // 长按发送按钮选特效
+    const pressTimer = useRef<number | undefined>(undefined);
+    const longPressed = useRef(false);
+    const fromReply = useRef(false); // 从“让对方回复”长按的，发完照样触发回复
+    const sendButton = (target: EventTarget) => (target as HTMLElement).closest(".wx-send,.chat-classic-send,.i6-send,.chat-ai-reply");
+    const cancelPress = () => window.clearTimeout(pressTimer.current);
     const sendWithSubject = (text: string, autoReply?: boolean) => {
         const ok = onSendText(text, { autoReply, subtext: subject.trim() || undefined });
         if (ok) setSubject("");
@@ -929,7 +946,22 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
             {paperName !== undefined && (
                 <button type="button" className="paper-from" onClick={onTogglePlusMenu} aria-label="功能面板" aria-expanded={showPlusMenu}>FROM / {paperName}</button>
             )}
-            <div className="chat-classic-row">
+            <div className="chat-classic-row"
+                onPointerDown={e => {
+                    longPressed.current = false;
+                    const button = sendButton(e.target);
+                    if (!button || !inputText.trim() || inputLocked || isGenerating) return;
+                    pressTimer.current = window.setTimeout(() => {
+                        longPressed.current = true;
+                        fromReply.current = button.classList.contains("chat-ai-reply");
+                        setFxOpen(true);
+                    }, 450);
+                }}
+                onPointerUp={cancelPress} onPointerLeave={cancelPress} onPointerCancel={cancelPress}
+                onContextMenu={e => { if (sendButton(e.target)) e.preventDefault(); }}
+                // 长按松手后的那次点击不能再当普通发送
+                onClickCapture={e => { if (longPressed.current && sendButton(e.target)) { e.preventDefault(); e.stopPropagation(); longPressed.current = false; } }}>
+                <style>{`.wx-send,.chat-classic-send,.i6-send,.chat-ai-reply{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}`}</style>
                 {ios6 && <button type="button" className="i6-camera" aria-label="照片与更多功能" aria-expanded={showPlusMenu} onClick={onTogglePlusMenu}><Camera size={17} fill="currentColor" stroke="#47597a" /></button>}
                 {ios16 && <button type="button" className="i16-camera" aria-label="照片" disabled={inputLocked} onClick={() => onOpenRichModal("photo")}><svg viewBox="0 0 31 27" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M10.5 1.5h10l2.6 4H27a3.5 3.5 0 0 1 3.5 3.5v13.5A3.5 3.5 0 0 1 27 26H4a3.5 3.5 0 0 1-3.5-3.5V9A3.5 3.5 0 0 1 4 5.500h3.9zM15.5 8.500a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10z" /></svg></button>}
                 {wechat && <button type="button" className="wx-icon wx-voice" aria-label="语音条" disabled={inputLocked} onClick={() => onOpenRichModal("voice_msg")}><svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><circle cx="15" cy="15" r="13" /><circle cx="10.5" cy="15" r="1.6" fill="currentColor" stroke="none" /><path d="M14 11.5a5 5 0 0 1 0 7M17.5 8.5a9.5 9.5 0 0 1 0 13" /></svg></button>}
@@ -943,26 +975,40 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
                     </button>
                 )}
                 <div className="chat-classic-box">
-                    {!inputLocked && !isGenerating && inputText.trim() && Array.from(inputText.trim()).length <= 30 && (
-                        <button type="button" aria-label="全屏发送"
-                            style={{ alignSelf: "flex-end", border: 0, borderRadius: 999, padding: "3px 12px", fontSize: 12, color: "#fff", background: "var(--cc-me,#0A84FF)" }}
-                            onClick={() => {
-                                const text = inputText.trim();
-                                if (!sendWithSubject(text)) return;
-                                onEcho(text);
-                                setInputText("");
-                                resetTextareaHeight();
-                                onClosePanels();
-                            }}>全屏发送</button>
-                    )}
+                    {!inputLocked && !isGenerating && inputText.trim() && (() => {
+                        const text = inputText.trim();
+                        // 选中了文字就用选中的铺屏，否则用整句
+                        const words = picked.trim() || text;
+                        const canEcho = Array.from(words).length <= 30;
+                        const send = (effect: "echo" | "fireworks" | "hearts" | "confetti") => {
+                            if (!sendWithSubject(text, fromReply.current)) return;
+                            fromReply.current = false;
+                            onEcho(text, effect, words);
+                            setInputText(""); setPicked(""); setFxOpen(false);
+                            resetTextareaHeight();
+                            onClosePanels();
+                        };
+                        if (!fxOpen && !picked.trim()) return null;
+                        // 阻止默认行为，点菜单时输入框里的选区和键盘不会丢
+                        return (
+                            <div role="menu" aria-label="发送特效" onPointerDown={e => e.preventDefault()} style={{ alignSelf: "flex-end", width: 168, marginBottom: 6, borderRadius: 18, overflow: "hidden", background: "rgba(40,40,44,.86)", backdropFilter: "blur(20px)", color: "#fff", boxShadow: "0 8px 28px #0005" }}>
+                                {([["echo", "💬", "文字铺屏"], ["fireworks", "🎆", "烟花"], ["hearts", "💗", "爱心"], ["confetti", "🎊", "礼花"]] as const)
+                                    .filter(([effect]) => effect !== "echo" || canEcho)
+                                    .map(([effect, icon, label]) => <button type="button" role="menuitem" key={effect} onClick={() => send(effect)} style={{ display: "flex", gap: 10, width: "100%", border: 0, borderBottom: "1px solid #ffffff1f", background: "none", color: "inherit", padding: "11px 16px", fontSize: 15 }}><span>{icon}</span>{label}</button>)}
+                                <button type="button" onClick={() => { setFxOpen(false); setPicked(""); }} style={{ width: "100%", border: 0, background: "none", color: "#aaa", padding: "9px 0", fontSize: 13 }}>取消</button>
+                            </div>
+                        );
+                    })()}
                     <input className="chat-classic-subject" value={subject} onChange={e => setSubject(e.target.value)} placeholder="主题" aria-label="主题（潜台词）" disabled={inputLocked} />
                     <div className="chat-classic-line">
             <textarea
                 ref={textareaRef}
                 rows={1}
                 value={inputText}
+                onSelect={e => { const t = e.currentTarget; setPicked(t.value.slice(t.selectionStart, t.selectionEnd)); }}
                 onChange={e => {
                     setInputText(e.target.value);
+                    setFxOpen(false);
                     setSuggestClosed(false);
                     e.target.style.height = "auto";
                     e.target.style.height = Math.min(e.target.scrollHeight, 120) + "px";
@@ -6737,7 +6783,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                     playEffect={i => {
                         const m = projectedMessages[i];
                         const hit = !m ? null
-                            : kvGet(`chat-echo-sent:${m.id}`) ? { effect: "echo" as const, emojis: m.content }
+                            : kvGet(`chat-echo-sent:${m.id}`) ? readSentEffect(m.id, m.content)
                             : m.mediaType === "dice" ? { effect: "dice" as const, emojis: "", diceFace: Number(m.mediaData?.diceFace) || 1 }
                             : !m.mediaType && m.content ? matchChatScreenEffectRule(m.content) : null;
                         setActiveScreenEffect(m && hit ? { runId: m.id, ...hit, mine: m.role === "user" } : null);
@@ -6867,11 +6913,12 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 onStartVideoCall={() => { cancelFollowUp(session.id); setShowPlusMenu(false); setCallInitiator("user"); setShowVideoCall(true); }}
                 onStartVoiceCall={() => { cancelFollowUp(session.id); setShowPlusMenu(false); setCallInitiator("user"); setShowVoiceCall(true); }}
                 onSendText={handleSendText}
-                onEcho={text => {
+                onEcho={(text, effect, words) => {
                     // 记下哪条是全屏发送的，回忆录重播时要用
                     const sent = loadChatMessages(session.id).filter(m => m.role === "user" && m.content === text).pop();
-                    if (sent) kvSet(`chat-echo-sent:${sent.id}`, "1");
-                    setActiveScreenEffect({ runId: sent?.id ?? `echo-${Date.now()}`, effect: "echo", emojis: text, mine: true });
+                    const fx = { effect, emojis: effect === "echo" ? words : "" };
+                    if (sent) kvSet(`chat-echo-sent:${sent.id}`, JSON.stringify(fx));
+                    setActiveScreenEffect({ runId: sent?.id ?? `echo-${Date.now()}`, ...fx, mine: true });
                 }}
                 onStopGeneration={clearStuckGeneration}
                 onTriggerAIResponse={triggerAIResponse}
