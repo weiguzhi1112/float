@@ -28,6 +28,7 @@ import remarkGfm from "remark-gfm";
 import remarkCjkFriendly from "remark-cjk-friendly";
 import remarkBreaks from "remark-breaks";
 import { createPortal } from "react-dom";
+import { LetterFileCard } from "@/components/chat/letter-file-card";
 import { Blocks, Maximize2, ReceiptText, Gift, Banknote, MapPin } from "lucide-react";
 import { retryChatGeneratedImage } from "@/lib/generated-image-retry";
 import { hasCharacterReferenceImage } from "@/lib/image-generation-service";
@@ -101,6 +102,8 @@ export const MessageBubble = memo(function MessageBubble({ msg, onUpdate, charNa
             return <RedPacketBubble msg={msg} charName={charName} userName={userName} groupSize={groupSize} onShowDetail={onShowDetail} />;
         case "transfer":
             return <TransferBubble msg={msg} charName={charName} userName={userName} onShowDetail={onShowDetail} />;
+        case "letter_file":
+            return <LetterFileCard msg={msg} charName={charName} userName={userName} characterId={characterId} />;
         case "gift":
             return <GiftBubble msg={msg} />;
         case "contact_card":

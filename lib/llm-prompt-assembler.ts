@@ -1167,9 +1167,32 @@ export function assemblePromptPayload(input: AssemblerInput): LLMMessage[] {
         }
     }
 
+    // 只在启用了富媒体指令的聊天里告诉模型可以发文件（不改内置预设版本，避免覆盖用户自定义）
+    const rich = finalPayload.find(m => m.role === "system" && typeof m.content === "string" && m.content.includes("### 转账"));
+    if (rich) rich.content += "\n\n" + LETTER_FILE_PROMPT;
+
     return finalPayload;
 }
 
+
+const LETTER_FILE_PROMPT = `### 发文件
+你可以在任何合适的时候主动给对方发文件（道歉信、检讨书、保证书、情书、邀请函、报告、小游戏等），群聊里同样用「角色名: 」开头。整块单独成段。
+两种格式的第一行都必须是「摘要：」，用一两句话写清这份文件的具体内容（事由、承诺、日期、细节），它会存进你的记忆。
+[文件:信:标题]
+摘要：……
+正文（不少于1500个汉字；手写信口吻，分段，称呼和落款写在正文里；用具体的经过、细节、感受和打算写满，不重复凑数，不能用省略号或「此处略」代替）
+[/文件]
+【网页格式】
+[文件:网页:标题]
+摘要：……
+完整的单文件 HTML（<!DOCTYPE html> 开头）
+[/文件]
+【网页要求】当作精心制作的作品，禁止简陋排版：
+- 先定一个贴合内容和你性格的视觉主题（如旧档案袋、星象仪、胶片放映室、手工立体书），配色和字体服务于主题。
+- 多层次画面：纹理与光影（渐变、SVG、滤镜）、精细的装饰细节、至少 3 个内容场景。
+- 有可玩的交互（拆封、翻页、长按、拖动、粒子等）和编排过的动画。
+- 手机竖屏优先；CSS/JS 全部内联，不引用外部图片和脚本；支持 prefers-reduced-motion。
+- 一次写完整，宁可打磨少数几个场景，也不要中途断掉。`;
 
 // ── Rich Media History Formatting ──────────────────────────
 
@@ -1190,6 +1213,11 @@ export function formatRichMediaForHistory(msg: ChatMessage, userName: string, ch
                 ? `[转账:${d?.amount ?? 0}:${d?.label ?? "转账"}:${sn}:${rn}]`
                 : `[转账:${d?.amount ?? 0}:${d?.label ?? "转账"}]`;
         }
+        case "letter_file":
+            // 网页源码太长，历史里只留一句说明，避免撑爆上下文
+            return d?.fileKind === "html"
+                ? `（${charName}发过一个网页文件《${d?.fileTitle ?? ""}》）`
+                : `[文件:信:${d?.fileTitle ?? ""}]\n${(d?.fileBody ?? "").slice(0, 3000)}\n[/文件]`;
         case "gift": {
             const giftName = d?.giftName || d?.label || "礼物";
             return isGroup && d?.recipientName
@@ -2335,6 +2363,10 @@ export function assembleGroupPromptPayload(input: GroupAssemblerInput): LLMMessa
             finalPayload.splice(i, 1);
         }
     }
+
+    // 只在启用了富媒体指令的聊天里告诉模型可以发文件（不改内置预设版本，避免覆盖用户自定义）
+    const rich = finalPayload.find(m => m.role === "system" && typeof m.content === "string" && m.content.includes("### 转账"));
+    if (rich) rich.content += "\n\n" + LETTER_FILE_PROMPT;
 
     return finalPayload;
 }

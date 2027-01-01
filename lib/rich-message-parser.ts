@@ -605,6 +605,7 @@ function parseSegment(segment: string, parts: ParsedMessagePart[]) {
 // ── 聊天记录截图 ─────────────────────────────────────────
 // [截图:标题]\n名字: 内容\n[/截图]  或  [截图记录:会话:起始关键词:条数]
 // 必须在分段和富媒体匹配之前整块摘出，否则块内的 [表情包:x] 等会被当成独立消息
+const FILE_RE = /\[文件[：:](信|网页)[：:]([^\]\n]*)\]([\s\S]*?)(?:\[\/文件\]|$)/g;
 const SHOT_RE = /\[截图(?:[：:]([^\]\n]*))?\]([\s\S]*?)\[\/截图\]|\[截图记录(?:[：:]([^\]\n]*))?\]/g;
 
 function buildShotPart(m: string[]): ParsedMessagePart {
@@ -637,7 +638,14 @@ export function parseAIResponse(rawText: string, previousState: StateValue[]): P
     // 0. FIRST: extract ```html blocks and <style>+HTML before any processing
     const htmlBlockPlaceholders: { placeholder: string; original: string }[] = [];
     const shots: ParsedMessagePart[] = [];
-    let protected_ = rawText.replace(SHOT_RE, (...m) => `\n\n\x00SHOT_${shots.push(buildShotPart(m.slice(0, 4))) - 1}\x00\n\n`);
+    // 角色发的文件整块先摘出（正文里有空行和方括号）；输出被截断没写闭合标签时也收下
+    const fileHeld = rawText.replace(FILE_RE, (_m, kind: string, title: string, body: string) => {
+        const raw = body.trim();
+        const summary = raw.match(/^摘要[：:](.*)/);
+        const fileBody = raw.slice(summary?.[0].length ?? 0).trim().replace(/^```\w*\n?|\n?```$/g, "");
+        return `\n\n\x00SHOT_${shots.push({ content: "", mediaType: "letter_file", mediaData: { fileKind: kind === "网页" ? "html" : "letter", fileTitle: title.trim(), fileBody, fileSummary: summary?.[1].trim() } }) - 1}\x00\n\n`;
+    });
+    let protected_ = fileHeld.replace(SHOT_RE, (...m) => `\n\n\x00SHOT_${shots.push(buildShotPart(m.slice(0, 4))) - 1}\x00\n\n`);
     // Protect ```html...``` blocks
     protected_ = protected_.replace(/```html\s*\n[\s\S]*?```/g, (match) => {
         const placeholder = `\x00HTML_BLOCK_${htmlBlockPlaceholders.length}\x00`;
