@@ -264,30 +264,26 @@ export function getCharacterPackIds(characterId: string): string[] {
     return result;
 }
 
-/** Get sticker packs assigned to any of these characters, preserving the user's pack order. */
+/** 用户自己的表情面板：所有图集都能发，不看绑定。 */
 export function loadStickerPacksForCharacters(characterIds: string[]): StickerPack[] {
-    const ids = new Set(characterIds.filter(Boolean));
-    if (ids.size === 0) return [];
-    const assignments = readAssignments();
-    return readPacks().filter(pack => {
-        const assignedIds = assignments[pack.id] ?? [];
-        return assignedIds.some(id => ids.has(id));
-    });
+    if (!characterIds.some(Boolean)) return [];
+    return readPacks();
 }
 
 // ── Character-facing API (used by engines, renderer, emoji panel) ──
 
 /** Aggregate all stickers from packs assigned to this character. */
 export function loadCustomStickers(characterId: string): StickerItem[] {
-    const packIds = getCharacterPackIds(characterId);
-    if (packIds.length === 0) return [];
-    const packs = readPacks();
-    const result: StickerItem[] = [];
-    for (const pid of packIds) {
-        const pack = packs.find(p => p.id === pid);
-        if (pack) result.push(...pack.stickers);
-    }
-    return result;
+    const assignments = readAssignments();
+    // 没绑定任何角色的图集是公共的；绑定过的只给绑定的角色
+    return readPacks()
+        .filter(pack => {
+            const assigned = assignments[pack.id] ?? [];
+            return assigned.length === 0 || assigned.includes(characterId);
+        })
+        // 自己绑定的排前面，重名时优先用它
+        .sort((a, b) => (assignments[b.id]?.length ?? 0 ? 1 : 0) - (assignments[a.id]?.length ?? 0 ? 1 : 0))
+        .flatMap(pack => pack.stickers);
 }
 
 /** Get sticker names for prompt injection. */
