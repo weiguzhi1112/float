@@ -5,9 +5,28 @@ import { useEffect, useRef, useState } from "react";
 import { downloadFile } from "@/lib/download-utils";
 
 export type MemoirState = { from: number; shown: number; typing: boolean };
-type Props = { total: number; isIncoming: (i: number) => boolean; lengthOf: (i: number) => number; onState: (s: MemoirState | null) => void; onClose: () => void };
+/** 把回放起点往前挪到这轮对话的开头：谁先开口就从谁起。隔超过 30 分钟算另一轮；系统提示不算谁说的话。 */
+export function memoirStart(index: number, roleOf: (i: number) => string, timeOf: (i: number) => number): number {
+    // 往前找同一轮里的上一句话，没有返回 -1
+    const prev = (i: number) => {
+        let p = i - 1;
+        while (p >= 0 && roleOf(p) === "system") p--;
+        return p >= 0 && timeOf(i) - timeOf(p) <= 30 * 60_000 ? p : -1;
+    };
+    // 退到同一个人这串连发的第一条
+    const runStart = (i: number) => {
+        for (let p = prev(i); p >= 0 && roleOf(p) === roleOf(i); p = prev(i)) i = p;
+        return i;
+    };
+    const start = runStart(index);
+    if (roleOf(start) !== "assistant") return start;
+    const asked = prev(start); // 角色这串是在回我的话：连我那串一起带上
+    return asked >= 0 && roleOf(asked) === "user" ? runStart(asked) : start;
+}
 
-export function MemoirReplay({ total, isIncoming, lengthOf, onState, onClose }: Props) {
+type Props = { startOf: (i: number) => number; total: number; isIncoming: (i: number) => boolean; lengthOf: (i: number) => number; onState: (s: MemoirState | null) => void; onClose: () => void };
+
+export function MemoirReplay({ startOf, total, isIncoming, lengthOf, onState, onClose }: Props) {
     const [count, setCount] = useState(Math.min(20, total));
     const [pause, setPause] = useState(1.5);
     const [byLength, setByLength] = useState(true);
@@ -17,7 +36,8 @@ export function MemoirReplay({ total, isIncoming, lengthOf, onState, onClose }: 
     const [left, setLeft] = useState(3);
     const [shown, setShown] = useState(0);
     const recorder = useRef<MediaRecorder | null>(null);
-    const from = total - count;
+    const from = startOf(total - count);
+    const playing = total - from; // 实际回放条数，可能比滑块选的多几条
     const stopRecording = () => { if (recorder.current?.state === "recording") recorder.current.stop(); recorder.current = null; };
 
     useEffect(() => () => { stopRecording(); onState(null); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -30,7 +50,7 @@ export function MemoirReplay({ total, isIncoming, lengthOf, onState, onClose }: 
 
     useEffect(() => {
         if (phase !== "play") return;
-        if (shown >= count) {
+        if (shown >= playing) {
             const timer = setTimeout(() => { stopRecording(); setPhase("done"); }, 2000);
             return () => clearTimeout(timer);
         }
@@ -72,7 +92,7 @@ export function MemoirReplay({ total, isIncoming, lengthOf, onState, onClose }: 
             {phase === "setup" ? (
                 <div className={card}>
                     <b className="text-base">回忆录</b>
-                    <label>回放最近 {count} 条<input type="range" className="w-full" min={1} max={total} value={count} onChange={e => setCount(Number(e.target.value))} /></label>
+                    <label>回放最近 {playing} 条（从这轮开头起）<input type="range" className="w-full" min={1} max={total} value={count} onChange={e => setCount(Number(e.target.value))} /></label>
                     <label>每条停顿 {pause.toFixed(1)} 秒<input type="range" className="w-full" min={0.3} max={8} step={0.1} value={pause} onChange={e => setPause(Number(e.target.value))} /></label>
                     <label className="flex gap-2"><input type="checkbox" checked={byLength} onChange={e => setByLength(e.target.checked)} />长消息多停一会儿</label>
                     {canCapture

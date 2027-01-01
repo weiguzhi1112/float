@@ -52,7 +52,7 @@ import rehypeRaw from "rehype-raw";
 import remarkGfm from "remark-gfm";
 import { createPortal } from "react-dom";
 import { SelectionShot, collectShotRows } from "./chat-shot";
-import { MemoirReplay, type MemoirState } from "./memoir-replay";
+import { MemoirReplay, memoirStart, type MemoirState } from "./memoir-replay";
 
 import { loadCharacters } from "@/lib/character-storage";
 import { applyAvatarPick } from "@/lib/chat-avatar-pick";
@@ -6709,6 +6709,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             {memoirOpen && projectedMessages.length > 0 && (
                 <MemoirReplay
                     total={projectedMessages.length}
+                    startOf={i => memoirStart(i, j => uiRole(projectedMessages[j]), j => Date.parse(projectedMessages[j].createdAt))}
                     isIncoming={i => projectedMessages[i] ? uiRole(projectedMessages[i]) === "assistant" : false}
                     lengthOf={i => projectedMessages[i]?.content.length ?? 0}
                     onState={state => {
