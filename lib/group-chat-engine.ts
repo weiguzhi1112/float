@@ -13,6 +13,7 @@ import type { ApiConfig, PresetConfig, RegexConfig } from "./settings-types";
 import { loadCharacters } from "./character-storage";
 import { buildScreenEffectPromptHint } from "./chat-screen-effects";
 import { runChatPluginTransform } from "./chat-plugin-hooks";
+import { buildCharPluginPrompt } from "./char-plugins";
 import { buildChatPluginPromptFragments } from "./chat-plugin-storage";
 import {
     sendLLMRequest,
@@ -439,7 +440,7 @@ async function buildGroupChatPromptMessages(
     const pluginPrompt = await runChatPluginTransform("prompt.system", {
         sessionId: session.id,
         isGroup: true,
-        hint: buildChatPluginPromptFragments(session.id),
+        hint: [buildChatPluginPromptFragments(session.id), buildCharPluginPrompt()].filter(Boolean).join("\n\n"),
     });
     const pluginPromptHint = pluginPrompt.hint?.trim() ? `\n\n### 扩展插件\n${pluginPrompt.hint.trim()}\n` : "";
     const customAppRichMediaDirectives = formatCustomAppChatDirectivesForPrompt({ group: true }) + buildScreenEffectPromptHint() + pluginPromptHint;

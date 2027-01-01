@@ -386,6 +386,13 @@ class ChatPluginRuntime {
                 },
             },
 
+            mcp: {
+                call: async (server, tool, args = {}) => {
+                    const { callMcpTool } = await import("./tool-executor");
+                    return callMcpTool(server, tool, args);
+                },
+            },
+
             prompts: {
                 set: (text, opts) => setChatPluginPromptFragment(pluginId, text, opts?.sessionId),
                 clear: (opts) => setChatPluginPromptFragment(pluginId, "", opts?.sessionId),

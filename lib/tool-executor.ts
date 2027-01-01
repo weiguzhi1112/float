@@ -4691,3 +4691,13 @@ export function formatToolResults(results: ToolResult[]): string {
     }).join("\n");
     return `以下是系统处理结果：\n${items}\n请基于以上结果，继续以角色身份回复用户。不要重复你之前已经说过的内容，不要再次执行相同的动作。`;
 }
+
+/** 聊天插件 ctx.mcp.call：只允许调用工具箱里已启用服务器的已发现工具 */
+export async function callMcpTool(serverName: string, toolName: string, args: Record<string, unknown>): Promise<string> {
+    const server = loadMcpServers().find(s => s.enabled && s.name === serverName);
+    if (!server) throw new Error(`MCP 服务器未启用或不存在：${serverName}`);
+    if (!server.discoveredTools?.some(t => t.name === toolName)) throw new Error(`MCP 工具不存在：${toolName}`);
+    const result = await executeMcpTool(server, toolName, args);
+    if (!result.success) throw new Error(result.error || "MCP 调用失败");
+    return result.data || "";
+}

@@ -128,6 +128,10 @@ opts.timeoutMs 覆盖该 transform 的超时（默认 8000ms）。在 transform 
 \`await ctx.ai.chat({ prompt, system?, temperature?, maxTokens? })\` → 回复文本。
 直连用户配置的模型 API：不挂角色、不进聊天记录、不写记忆。
 
+## ctx.mcp —— 调用 MCP 工具
+
+\`await ctx.mcp.call(服务器名, 工具名, 参数对象)\` → 返回文本，失败抛错。只能调用工具箱里已启用并已发现工具的服务器。
+
 ## ctx.prompts —— 持久提示词片段
 
 \`ctx.prompts.set(text, { sessionId? })\`：设置一段持续注入系统提示词的文本（不传 sessionId 为全局，传则只对该会话生效）；text 传空串或 \`ctx.prompts.clear()\` 清除。与 prompt.system transform 的区别：这个是持久的、无需每次拦截。

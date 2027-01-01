@@ -12,6 +12,7 @@ import { maybeAppendShortcutCapability } from "./offline-shortcut-capability";
 import { loadCharacters } from "./character-storage";
 import { buildScreenEffectPromptHint } from "./chat-screen-effects";
 import { emitChatPluginEvent, runChatPluginTransform } from "./chat-plugin-hooks";
+import { buildCharPluginPrompt, extractCharPluginDrafts } from "./char-plugins";
 import { buildChatPluginPromptFragments } from "./chat-plugin-storage";
 import type { LlmRequestPayload } from "./chat-plugin-types";
 import type { Character } from "./character-types";
@@ -604,7 +605,7 @@ async function applyChatPluginLlmRequest<T extends { role: string }>(
 async function applyChatPluginLlmResponse(text: string, purpose: string, sessionId?: string): Promise<string> {
     if (typeof window === "undefined") return text;
     const payload = await runChatPluginTransform("llm.response", { text, sessionId, purpose });
-    return typeof payload.text === "string" ? payload.text : text;
+    return extractCharPluginDrafts(typeof payload.text === "string" ? payload.text : text, sessionId);
 }
 
 export function prepareMessagesForApi(
@@ -1950,7 +1951,7 @@ export async function buildChatPromptMessages(
         sessionId: session.id,
         isGroup: !!session.isGroup,
         characterId: character.id,
-        hint: buildChatPluginPromptFragments(session.id),
+        hint: [buildChatPluginPromptFragments(session.id), buildCharPluginPrompt()].filter(Boolean).join("\n\n"),
     });
     const pluginPromptHint = pluginPrompt.hint?.trim() ? `\n\n### 扩展插件\n${pluginPrompt.hint.trim()}\n` : "";
     const customAppRichMediaDirectives = formatCustomAppChatDirectivesForPrompt() + buildScreenEffectPromptHint() + pluginPromptHint;

@@ -2,6 +2,7 @@
 export type McpPreset = { name: string; description: string; url: string; directFetch: boolean; hint: string };
 
 export const MCP_PRESETS: McpPreset[] = [
+    { name: "小玩具", description: "控制你自己的蓝牙小玩具", url: "http://localhost:3000/mcp", directFetch: true, hint: "先在本机运行你设备对应的 MCP 服务，需支持 Streamable HTTP（/mcp）并允许跨域；端口不同请改地址。" },
     { name: "手机管家", description: "查看手机存储、内存和下载文件夹", url: "http://localhost:3000/mcp", directFetch: true, hint: "Termux 本机服务。需支持 Streamable HTTP（/mcp）并允许跨域；教程默认的 /sse 直连不了。" },
     { name: "本地文件管理", description: "管理手机本地文件", url: "http://localhost:3000/mcp", directFetch: true, hint: "Termux 本机服务。需支持 Streamable HTTP（/mcp）并允许跨域；教程默认的 /sse 直连不了。" },
     { name: "百度网盘", description: "查看百度网盘文件", url: "http://localhost:3000/mcp", directFetch: true, hint: "Termux 本机服务。需支持 Streamable HTTP（/mcp）并允许跨域；教程默认的 /sse 直连不了。" },

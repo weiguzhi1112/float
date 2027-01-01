@@ -51,6 +51,8 @@ export function cleanStreamText(raw: string, options?: { stripXmlTags?: readonly
     let text = raw;
     if (options?.stripXmlTags?.length) text = stripXmlTagBlocks(text, options.stripXmlTags);
     if (options?.stripLiterals?.length) text = stripLiteralTexts(text, options.stripLiterals);
+    // 角色写的插件草稿代码不进预览
+    text = text.replace(/<char_plugin\b[\s\S]*?(?:<\/char_plugin>|$)/g, "");
     // 成对富媒体块整块剥掉
     text = text.replace(/\[状态栏\][\s\S]*?\[\/状态栏\]/gi, "");
     text = text.replace(/\[内心\][\s\S]*?\[\/内心\]/gi, "");

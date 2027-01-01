@@ -274,6 +274,11 @@ export type ChatPluginContext = {
         }): Promise<string>;
     };
 
+    /** 调用工具箱里已启用的 MCP 服务器 */
+    mcp: {
+        call(server: string, tool: string, args?: Record<string, unknown>): Promise<string>;
+    };
+
     /** 持久提示词片段：无需每次事件重设，聚合后注入 prompt.system 的 hint 初值 */
     prompts: {
         /** text 传空串等于清除；sessionId 缺省为全局片段 */
