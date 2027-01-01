@@ -82,11 +82,13 @@ export function CapsuleList({ characterId, onNotice }: { characterId: string; on
                   <LetterPaper heading={`${who(c.characterId)}当时写的`} date={dayText(c.createdAt)} sign={who(c.characterId)}>{c.charLetter}</LetterPaper>
                   <LetterPaper heading="拆开后的回应" date={dayText(c.openAt)} sign={who(c.characterId)}>{c.reply}</LetterPaper>
                 </>) : (
+                  <>
                   <div className="env-progress" aria-label="距离开启的进度"><i style={{ width: `${Math.min(100, Math.max(0, (Date.now() - c.createdAt) / Math.max(1, c.openAt - c.createdAt) * 100))}%` }} /></div>
                   <Envelope name={who(c.characterId)} wax={c.wax} busy={opening === c.id} disabled={Boolean(opening)}
                     note={due ? "到期了，点火漆拆开" : `还有 ${daysLeft(c.openAt)} 天`}
                     caption={`给 ${who(c.characterId)}，${dayText(c.openAt)} 开启`}
                     onOpen={due ? () => { void open(c.id); } : undefined} />
+                  </>
                 )}
                 <ItemActions kind="capsule" characterId={c.characterId} id={c.id} onChange={refresh} />
               </div>
