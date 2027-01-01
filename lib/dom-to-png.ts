@@ -92,6 +92,36 @@ async function fontRules(doc: Document, families: Set<string>, text: string, cac
     return out;
 }
 
+/** 元素里的文字现在是不是只占一行 */
+function isOneLine(el: Element): boolean {
+    const doc = el.ownerDocument;
+    if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent?.trim())) return false;
+    const walker = doc.createTreeWalker(el, 4 /* 只看文字节点 */);
+    const range = doc.createRange();
+    let top = -Infinity;
+    let bottom = Infinity;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent?.trim()) continue;
+        range.selectNodeContents(node);
+        for (const rect of range.getClientRects()) {
+            top = Math.max(top, rect.top);
+            bottom = Math.min(bottom, rect.bottom);
+        }
+    }
+    return top < bottom;
+}
+
+/** 伪元素文字是否该保持单行：行内的跟随本体，成块的看自身高度 */
+function pseudoOneLine(style: CSSStyleDeclaration, hostOneLine: boolean): boolean {
+    const content = style.getPropertyValue("content");
+    if (content === '""' || content.includes("\\a") || content.includes("\\A") || content.includes("\n")) return false;
+    if (style.whiteSpace.startsWith("pre")) return false;
+    if (style.display === "inline") return hostOneLine;
+    const height = parseFloat(style.height);
+    const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2;
+    return height > 0 && height < line * 1.6;
+}
+
 /** node 必须已经在文档里（样式是现场量出来的） */
 export async function domToPng(node: HTMLElement): Promise<Blob> {
     const doc = node.ownerDocument;
@@ -113,7 +143,11 @@ export async function domToPng(node: HTMLElement): Promise<Blob> {
         let copy = copies[i];
         const computed = view.getComputedStyle(source);
         addFamilies(computed);
-        const css = await cssText(computed, cache);
+        // 图里的字体宽度可能和屏幕上差一点，而宽度是写死的：原本一行的字要禁止换行
+        const oneLine = isOneLine(source);
+        const keepLine = !oneLine ? "" : computed.whiteSpace.startsWith("pre") || computed.whiteSpace === "break-spaces"
+            ? "white-space:pre;" : "white-space:nowrap;";
+        const css = await cssText(computed, cache) + keepLine;
         let frameShot: { box: HTMLElement; extra: string } | null = null;
         if (/^(iframe|video|canvas|audio)$/i.test(source.localName)) {
             // 这些内容拍不进图里，留一个同样大小的空位
@@ -158,7 +192,8 @@ export async function domToPng(node: HTMLElement): Promise<Blob> {
             if (!content || content === "none" || content === "normal") continue;
             addFamilies(style);
             copy.setAttribute("data-png", String(i));
-            pseudoRules += `[data-png="${i}"]${pseudo}{content:${content};${await cssText(style, cache)}}`;
+            const nowrap = pseudoOneLine(style, oneLine) ? "white-space:nowrap;" : "";
+            pseudoRules += `[data-png="${i}"]${pseudo}{content:${content};${await cssText(style, cache)}${nowrap}}`;
         }
     }
 

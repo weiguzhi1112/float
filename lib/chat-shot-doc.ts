@@ -109,6 +109,7 @@ html,body{margin:0!important;padding:0!important;width:100%!important;height:100
 .shot-chain{display:block!important;position:static!important;width:100%!important;height:100%!important;max-width:none!important;margin:0!important;padding:0!important;transform:none!important;animation:none!important;opacity:1!important}
 .chat-room-wrapper{width:100%!important;height:100%!important}
 .chat-room-wrapper *{animation:none!important;transition:none!important}
+.chat-room-wrapper :is(.chat-classic-name,.chat-group-sender-name,.i6-title){white-space:nowrap!important}
 </style></head>`;
     html.appendChild(page);
     return `<!doctype html>${html.outerHTML}`;
