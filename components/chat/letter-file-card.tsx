@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { Download, File as FileIcon } from "lucide-react";
 import type { ChatMessage } from "@/lib/chat-storage";
 import "@/styles/diary.css";
+import { useChatScheme } from "@/lib/chat-scheme";
+import { LetterMemo } from "@/components/chat/letter-memo";
 import { deleteMemoryEntry, loadMemoryEntries, saveMemoryEntry } from "@/lib/memory-storage";
 import type { MemoryEntry } from "@/lib/memory-types";
 
@@ -12,6 +14,10 @@ const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;
 
 export function LetterFileCard({ msg, charName, userName, characterId, renderText }: { msg: ChatMessage; charName?: string; userName?: string; characterId?: string; renderText?: (text: string, placement: 2) => string }) {
     const [open, setOpen] = useState(false);
+    const dark = useChatScheme() === "dark";
+    // 信件两种样式：memo = 玻璃备忘录，web = 正则/网页美化（没有命中正则时是手记信纸）
+    const [look, setLook] = useState(() => { try { return localStorage.getItem("letter-look") || "memo"; } catch { return "memo"; } });
+    const pick = (next: "memo" | "web") => { setLook(next); try { localStorage.setItem("letter-look", next); } catch { /* 记不住就算了 */ } };
     const { fileKind, fileTitle = "", fileBody: rawBody = "" } = msg.mediaData ?? {};
     // 和普通气泡一样过一遍当前绑定的正则；美化正则常会包一层 ```html，去掉围栏
     const shown = renderText ? renderText(rawBody, 2) : rawBody;
@@ -50,7 +56,7 @@ export function LetterFileCard({ msg, charName, userName, characterId, renderTex
             {/* 文件一出现就记下来；open 时由面板接手 */}
             {!open && <div hidden>{memory}</div>}
             <button type="button" aria-label={`打开文件 ${title}`} onClick={e => { e.stopPropagation(); setOpen(true); }}
-                style={{ width: 246, display: "block", textAlign: "left", border: "1px solid #0000000f", borderRadius: 10, background: "#fff", color: "#1a1a1a", padding: 0, cursor: "pointer" }}>
+                style={{ width: 246, display: "block", textAlign: "left", border: "1px solid #0000000f", borderRadius: 10, background: dark ? "#2c2c2e" : "#fff", color: dark ? "#f2f2f2" : "#1a1a1a", padding: 0, cursor: "pointer" }}>
                 <span style={{ display: "flex", gap: 12, alignItems: "flex-start", padding: "12px 12px 10px" }}>
                     <span style={{ flex: 1, minWidth: 0 }}>
                         <span style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", wordBreak: "break-all", fontSize: 15, lineHeight: 1.4 }}>{title}.html</span>
@@ -60,13 +66,20 @@ export function LetterFileCard({ msg, charName, userName, characterId, renderTex
                 </span>
                 <span style={{ display: "block", borderTop: "1px solid #0000000f", padding: "5px 12px", fontSize: 11, color: "#999" }}>{isHtml ? "网页文件" : "信件"}</span>
             </button>
-            {open && createPortal(
+            {open && fileKind !== "html" && look === "memo" && createPortal(
+                <LetterMemo title={title} text={isHtml ? rawBody : fileBody} memory={memory} onClose={() => setOpen(false)} onSave={save} onSwitch={() => pick("web")} />,
+                document.body,
+            )}
+            {open && (fileKind === "html" || look !== "memo") && createPortal(
                 <section className="diary-app mail-new" role="dialog" aria-label={title} onClick={e => e.stopPropagation()}
-                    style={{ position: "fixed", inset: 0, zIndex: 9999, display: "flex", flexDirection: "column", background: "#fffdf8", color: "#222" }}>
+                    style={{ position: "fixed", inset: 0, zIndex: 9999, display: "flex", flexDirection: "column", background: dark ? "#151517" : "#fffdf8", color: dark ? "#eee" : "#222", colorScheme: dark ? "dark" : "light" }}>
                     <header className="mail-bar">
                         <button type="button" onClick={() => setOpen(false)}>关闭</button>
-                        <h1>{isHtml ? title : "来信"}</h1>
-                        <button type="button" aria-label="保存文件" onClick={save}><Download size={22} /></button>
+                        <h1 style={{ color: "inherit" }}>{isHtml ? title : "来信"}</h1>
+                        <span style={{ display: "flex", gap: 14 }}>
+                            {fileKind !== "html" && <button type="button" onClick={() => pick("memo")}>备忘录</button>}
+                            <button type="button" aria-label="保存文件" onClick={save}><Download size={22} /></button>
+                        </span>
                     </header>
                     {isHtml ? (<>
                         <iframe title={title} srcDoc={webDoc} sandbox="allow-scripts" style={{ flex: 1, width: "100%", border: 0 }} />
@@ -83,7 +96,7 @@ export function LetterFileCard({ msg, charName, userName, characterId, renderTex
                             <div style={{ lineHeight: 2, padding: "16px 0", fontSize: 16 }}>
                                 {pieces.map((p, i) => i % 3 === 0 ? (p.trim() && <div key={i} style={{ whiteSpace: "pre-wrap" }}>{p.trim()}</div>)
                                     : i % 3 === 1 ? (
-                                        <details key={i} style={{ marginTop: 10, padding: "6px 14px", border: "1px solid #0000001a", borderRadius: 10, background: "#fbf6ea" }}>
+                                        <details key={i} style={{ marginTop: 10, padding: "6px 14px", border: "1px solid #0000001a", borderRadius: 10, background: dark ? "#232326" : "#fbf6ea", borderColor: dark ? "#ffffff1f" : "#0000001a" }}>
                                             <summary style={{ cursor: "pointer", fontWeight: 600 }}>{p}</summary>
                                             <div style={{ whiteSpace: "pre-wrap", paddingTop: 6 }}>{pieces[i + 1].trim()}</div>
                                         </details>
@@ -144,7 +157,7 @@ function FileMemory({ msg, characterId, from, title }: { msg: ChatMessage; chara
         <div style={{ borderTop: "1px dashed #0003", paddingTop: 10, fontSize: 14 }}>
             <span className="env-hint">{from}记住的内容</span>
             {entry ? (<>
-                <textarea aria-label="记忆内容" value={text} onChange={e => { setText(e.target.value); setNote(""); }} style={{ width: "100%", minHeight: 72, font: "inherit" }} />
+                <textarea aria-label="记忆内容" value={text} onChange={e => { setText(e.target.value); setNote(""); }} style={{ width: "100%", minHeight: 72, font: "inherit", color: "inherit", background: "transparent" }} />
                 <div style={{ display: "flex", gap: 20 }}>
                     <button type="button" disabled={!text.trim()} onClick={() => void write(text.trim(), entry).then(() => setNote("已保存"))}>保存修改</button>
                     <button type="button" onClick={() => void remove()}>删除记忆</button>
