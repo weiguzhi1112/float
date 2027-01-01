@@ -1094,6 +1094,8 @@ export function assemblePromptPayload(input: AssemblerInput): LLMMessage[] {
             : { activeTags };
         const processedText = b.role === "tool" ? b.text : applyInputRegex(b.text, regexes, inputCtx);
         const carriesNativeToolData = b.role === "tool" || Boolean(b.toolCalls?.length);
+        // 空消息（例如只有手机动作指令的回复）不发给模型，部分接口会报错
+        if (!carriesNativeToolData && !b.imageUrl && !b.reasoning && !b.openRouterReasoningDetails && !processedText.trim()) return;
 
         const canMerge = preset
             ? (b.fromHistory && finalPayload.length > 0 &&

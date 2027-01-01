@@ -37,14 +37,17 @@ const allowed = (s: MacroSetting, sessionId?: string) => !!sessionId && s.sessio
 // 按顺序一步步发，中间等手机做完；某步发不出去就停下
 let queue: Promise<void> = Promise.resolve();
 type Step = { name: string; id: string; text: string };
-function runSteps(url: string, steps: Step[], auto: boolean) {
+function runSteps(url: string, steps: Step[], auto: boolean, onSent: () => void) {
     queue = queue.then(async () => {
         const list = steps.map(s => s.text ? `${s.name}：${s.text}` : s.name).join("\n");
         if (!auto && !window.confirm(`角色想操作你的手机：\n${list}\n\n允许吗？`)) return steps.forEach(s => log(`${s.name}　已拒绝`));
+        let notified = false;
         for (const step of steps) {
             try { await fireMacro(url, step.id, step.text); }
             catch (e) { log(`${step.name}　发送失败`); throw e; }
             log(`${step.name}　已发出`);
+            // 一组动作只提示一次；被拒绝或没发出去就不提示
+            if (!notified) { notified = true; onSent(); }
             await new Promise(done => setTimeout(done, 2500));
         }
     }).catch(e => console.warn("[macrodroid]", e));
@@ -57,7 +60,7 @@ export function macroPrompt(sessionId?: string): string {
         : "";
 }
 
-export function takeMacroDirective(content: string, sessionId: string, createdAt: string): string {
+export function takeMacroDirective(content: string, sessionId: string, createdAt: string, onSent: () => void): string {
     const s = getMacro();
     if (!allowed(s, sessionId)) return content;
     const calls: Step[] = [];
@@ -69,7 +72,8 @@ export function takeMacroDirective(content: string, sessionId: string, createdAt
     if (rest === content) return content;
     // 补进来的旧消息不触发；一条消息最多 5 步
     if (Date.now() - new Date(createdAt).getTime() < 5 * 60_000) {
-        if (calls.length) setTimeout(() => runSteps(s.url, calls.slice(0, 5), !!s.auto), 0);
+        if (calls.length) setTimeout(() => runSteps(s.url, calls.slice(0, 5), !!s.auto, onSent), 0);
     }
-    return rest.trim() || "（动了一下你的手机）";
+    // 只有指令的消息留空（聊天室会隐藏空气泡），提示改由系统消息显示
+    return rest.trim();
 }
