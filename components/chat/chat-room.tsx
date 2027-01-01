@@ -977,7 +977,7 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
                 <div className="chat-classic-box">
                     {!inputLocked && !isGenerating && inputText.trim() && (() => {
                         const text = inputText.trim();
-                        // 选中了文字就用选中的铺屏，否则用整句
+                        // 长按发送前选中了文字就用选中的铺屏，否则用整句
                         const words = picked.trim() || text;
                         const canEcho = Array.from(words).length <= 30;
                         const send = (effect: "echo" | "fireworks" | "hearts" | "confetti") => {
@@ -988,14 +988,14 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
                             resetTextareaHeight();
                             onClosePanels();
                         };
-                        if (!fxOpen && !picked.trim()) return null;
+                        if (!fxOpen) return null;
                         // 阻止默认行为，点菜单时输入框里的选区和键盘不会丢
                         return (
                             <div role="menu" aria-label="发送特效" onPointerDown={e => e.preventDefault()} style={{ alignSelf: "flex-end", width: 168, marginBottom: 6, borderRadius: 18, overflow: "hidden", background: "rgba(40,40,44,.86)", backdropFilter: "blur(20px)", color: "#fff", boxShadow: "0 8px 28px #0005" }}>
                                 {([["echo", "💬", "文字铺屏"], ["fireworks", "🎆", "烟花"], ["hearts", "💗", "爱心"], ["confetti", "🎊", "礼花"]] as const)
                                     .filter(([effect]) => effect !== "echo" || canEcho)
                                     .map(([effect, icon, label]) => <button type="button" role="menuitem" key={effect} onClick={() => send(effect)} style={{ display: "flex", gap: 10, width: "100%", border: 0, borderBottom: "1px solid #ffffff1f", background: "none", color: "inherit", padding: "11px 16px", fontSize: 15 }}><span>{icon}</span>{label}</button>)}
-                                <button type="button" onClick={() => { setFxOpen(false); setPicked(""); }} style={{ width: "100%", border: 0, background: "none", color: "#aaa", padding: "9px 0", fontSize: 13 }}>取消</button>
+                                <button type="button" onClick={() => setFxOpen(false)} style={{ width: "100%", border: 0, background: "none", color: "#aaa", padding: "9px 0", fontSize: 13 }}>取消</button>
                             </div>
                         );
                     })()}
@@ -1009,6 +1009,7 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
                 onChange={e => {
                     setInputText(e.target.value);
                     setFxOpen(false);
+                    setPicked("");
                     setSuggestClosed(false);
                     e.target.style.height = "auto";
                     e.target.style.height = Math.min(e.target.scrollHeight, 120) + "px";
