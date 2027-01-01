@@ -138,6 +138,8 @@ export type ChatMessage = {
         | "group_admin_notice"
         | "media_file"
         | "letter_file"
+        | "pact" | "sticky_note" | "deleted_draft"
+        | "journal_line" | "cold_war" | "make_up"
         | `plugin:${string}`; // 聊天插件自定义消息类型（由注册该 kind 的插件渲染气泡）
     origin?: "chat" | "reading_discuss" | "custom_app" | "custom_app_background";
     mediaUrl?: string;
@@ -239,6 +241,7 @@ export type ChatMessage = {
         fileTitle?: string;
         fileBody?: string;
         fileSummary?: string;
+        unlockAt?: string;
         fileDuration?: number;
         useReferenceImage?: boolean; // AI photo tag: whether to send the character reference image to the generator
         imageGenerationMediaRef?: string;
@@ -340,7 +343,7 @@ const MEDIA_PREVIEW_MAP: Record<string, string> = {
     app_card: "[应用卡片]",
     tool_notice: "[执行动作]",
     system_instruction: "[系统指令]",
-    media_file: "[文件]", letter_file: "[文件]",
+    media_file: "[文件]", letter_file: "[文件]", pact: "[约定]", sticky_note: "[便签]", deleted_draft: "[对方打了又删]", journal_line: "[手账]", cold_war: "[冷战]", make_up: "[和好]",
 };
 
 export function isReadingDiscussMessage(msg: Pick<ChatMessage, "origin" | "mediaType">): boolean {

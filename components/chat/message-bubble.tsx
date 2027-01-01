@@ -103,8 +103,35 @@ export const MessageBubble = memo(function MessageBubble({ msg, onUpdate, charNa
             return <RedPacketBubble msg={msg} charName={charName} userName={userName} groupSize={groupSize} onShowDetail={onShowDetail} />;
         case "transfer":
             return <TransferBubble msg={msg} charName={charName} userName={userName} onShowDetail={onShowDetail} />;
+        case "deleted_draft":
+            return (
+                <details onClick={e => e.stopPropagation()} style={{ fontSize: 12, opacity: .6 }}>
+                    <summary style={{ cursor: "pointer" }}>对方打了一句话，又删掉了</summary>
+                    <s>{msg.mediaData?.label}</s>
+                </details>
+            );
+        case "journal_line":
+            return <div style={{ fontSize: 13, opacity: .65 }}>在手账上写了：{msg.mediaData?.label}</div>;
+        case "cold_war":
+            return <div style={{ fontSize: 12, opacity: .55 }}>冷战中：{msg.mediaData?.label}</div>;
+        case "make_up":
+            return (
+                <div style={{ width: 230, padding: "18px 16px", textAlign: "center", borderRadius: 16, color: "#6b2d3e", background: "linear-gradient(150deg,#fff1f3,#ffd9e0)", boxShadow: "0 4px 14px #0002" }}>
+                    <div style={{ fontWeight: 700 }}>和好纪念</div>
+                    <div style={{ margin: "8px 0" }}>{msg.mediaData?.label}</div>
+                    <small style={{ opacity: .6 }}>{new Date(msg.createdAt).toLocaleDateString("zh-CN")}</small>
+                </div>
+            );
+        case "pact":
+        case "sticky_note":
+            return (
+                <div style={{ maxWidth: 220, padding: "10px 14px", background: "#ffe98a", color: "#3a3322", boxShadow: "0 3px 8px #0002", transform: "rotate(-1deg)" }}>
+                    <small style={{ display: "block", opacity: .6 }}>{msg.mediaType === "pact" ? "约定" : "冰箱贴"}</small>
+                    {msg.mediaData?.label}
+                </div>
+            );
         case "letter_file":
-            return <LetterFileCard msg={msg} charName={charName} userName={userName} characterId={characterId} renderText={renderText} />;
+            return <LetterFileCard msg={msg} charName={charName} userName={userName} characterId={characterId} renderText={renderText} onReply={onActionSelect} />;
         case "gift":
             return <GiftBubble msg={msg} />;
         case "contact_card":

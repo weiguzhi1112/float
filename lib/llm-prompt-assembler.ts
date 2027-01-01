@@ -1182,6 +1182,12 @@ const LETTER_FILE_PROMPT = `### 发文件
 - 信件：写在正文末尾、[/文件] 之前，每个写成 [展开:标题]内容[/展开]。
 - 网页：放在页面底部，用 <details><summary>标题</summary>内容</details>，样式和展开动画要融入整页主题。
 信件里想表现写了又划掉的话，用 ~~这样~~ 包起来。
+对方把你的文件打回重写时，按对方给的理由认真改一版，重新用文件发过去。
+另外两个标记，同样单独成段：认真答应对方一件事时用 [约定:事情]；想在冰箱上给对方留张便签时用 [便签:一句话]。偶尔用，别刷屏。
+想让对方到某个时间才能打开文件时（生日、纪念日、等气消了），在摘要下一行写「解锁：YYYY-MM-DD HH:mm」。
+欲言又止、话到嘴边又咽回去时，可以单独成段写 [打了又删:那句话]，很少用。
+接力手账：对方说在手账上写了什么时，用 [手账:接下去的一句话或几个表情]。
+真的闹别扭了才单独成段写 [冷战:原因]，之后说话冷淡简短；被哄好后写 [和好:一句纪念的话]，语气恢复。别为小事冷战。
 两种格式的第一行都必须是「摘要：」，用一两句话写清这份文件的具体内容（事由、承诺、日期、细节），它会存进你的记忆。
 [文件:信:标题]
 摘要：……
@@ -1218,6 +1224,18 @@ export function formatRichMediaForHistory(msg: ChatMessage, userName: string, ch
                 ? `[转账:${d?.amount ?? 0}:${d?.label ?? "转账"}:${sn}:${rn}]`
                 : `[转账:${d?.amount ?? 0}:${d?.label ?? "转账"}]`;
         }
+        case "deleted_draft":
+            return `[打了又删:${d?.label ?? ""}]`;
+        case "journal_line":
+            return `[手账:${d?.label ?? ""}]`;
+        case "cold_war":
+            return `[冷战:${d?.label ?? ""}]`;
+        case "make_up":
+            return `[和好:${d?.label ?? ""}]`;
+        case "pact":
+            return `[约定:${d?.label ?? ""}]`;
+        case "sticky_note":
+            return `[便签:${d?.label ?? ""}]`;
         case "letter_file":
             // 网页源码太长，历史里只留一句说明，避免撑爆上下文
             return d?.fileKind === "html"

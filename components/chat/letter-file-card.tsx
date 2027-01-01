@@ -12,7 +12,7 @@ import type { MemoryEntry } from "@/lib/memory-types";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-export function LetterFileCard({ msg, charName, userName, characterId, renderText }: { msg: ChatMessage; charName?: string; userName?: string; characterId?: string; renderText?: (text: string, placement: 2) => string }) {
+export function LetterFileCard({ msg, charName, userName, characterId, renderText, onReply }: { msg: ChatMessage; charName?: string; userName?: string; characterId?: string; renderText?: (text: string, placement: 2) => string; onReply?: (text: string) => void }) {
     const [open, setOpen] = useState(false);
     const dark = useChatScheme() === "dark";
     // 信件两种样式：memo = 玻璃备忘录，web = 正则/网页美化（没有命中正则时是手记信纸）
@@ -41,6 +41,23 @@ export function LetterFileCard({ msg, charName, userName, characterId, renderTex
 
     const webDoc = fileBody.replace(/\[展开[：:]([^\]\n]*)\]([\s\S]*?)(?:\[\/展开\]|$)/g, "<details><summary>$1</summary>$2</details>");
 
+    // 签收 / 打回：把话填进输入框，发不发、补不补理由由用户决定
+    const [signed, setSigned] = useState(() => { try { return localStorage.getItem(`letter-sign:${msg.id}`) || ""; } catch { return ""; } });
+    const sign = (result: "已原谅" | "已打回") => {
+        try { localStorage.setItem(`letter-sign:${msg.id}`, result); } catch { /* 记不住就算了 */ }
+        setSigned(result);
+        setOpen(false);
+        onReply?.(result === "已原谅" ? `我签收了《${title}》：这次原谅你了。` : `《${title}》打回重写！理由：`);
+    };
+    const pill = { border: "1px solid currentColor", borderRadius: 999, padding: "8px 22px", background: "none", color: "inherit" } as const;
+    const signBar = onReply ? (
+        <div style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "center", padding: "20px 0" }}>
+            {signed && <span role="status" style={{ color: "#c0392b", fontWeight: 700 }}>{signed}</span>}
+            <button type="button" style={pill} onClick={() => sign("已原谅")}>原谅你</button>
+            <button type="button" style={pill} onClick={() => sign("已打回")}>打回重写</button>
+        </div>
+    ) : null;
+
     const save = () => {
         const doc = isHtml ? webDoc : `<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><body style="background:#fffdf8;max-width:36em;margin:auto;padding:32px;font:17px/2 serif"><p>To: ${esc(to)}<br>From: ${esc(from)}<br>Subject: ${esc(title)}</p><hr>${letterHtml}`;
         const url = URL.createObjectURL(new Blob([doc], { type: "text/html" }));
@@ -50,6 +67,24 @@ export function LetterFileCard({ msg, charName, userName, characterId, renderTex
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
+
+    // 没到时间只看得到封面：不渲染查看器，也不写记忆
+    const unlockAt = msg.mediaData?.unlockAt;
+    const [now, setNow] = useState(() => Date.now());
+    const locked = !!unlockAt && new Date(unlockAt).getTime() > now;
+    useEffect(() => {
+        if (!locked) return;
+        const timer = setInterval(() => setNow(Date.now()), 30000);
+        return () => clearInterval(timer);
+    }, [locked]);
+    if (locked) {
+        return (
+            <div style={{ width: 246, padding: "14px 12px", borderRadius: 10, border: "1px dashed #8886", background: dark ? "#2c2c2e" : "#fff", color: dark ? "#f2f2f2" : "#1a1a1a" }}>
+                <div style={{ fontSize: 15 }}>🔒 {title}</div>
+                <div style={{ marginTop: 4, fontSize: 12, opacity: .6 }}>{new Date(unlockAt!).toLocaleString("zh-CN")} 才能拆开</div>
+            </div>
+        );
+    }
 
     return (
         <>
@@ -67,7 +102,7 @@ export function LetterFileCard({ msg, charName, userName, characterId, renderTex
                 <span style={{ display: "block", borderTop: "1px solid #0000000f", padding: "5px 12px", fontSize: 11, color: "#999" }}>{isHtml ? "网页文件" : "信件"}</span>
             </button>
             {open && fileKind !== "html" && look === "memo" && createPortal(
-                <LetterMemo title={title} text={isHtml ? rawBody : fileBody} memory={memory} onClose={() => setOpen(false)} onSave={save} onSwitch={() => pick("web")} />,
+                <LetterMemo title={title} text={isHtml ? rawBody : fileBody} memory={memory} footer={signBar} onClose={() => setOpen(false)} onSave={save} onSwitch={() => pick("web")} />,
                 document.body,
             )}
             {open && (fileKind === "html" || look !== "memo") && createPortal(
@@ -102,6 +137,7 @@ export function LetterFileCard({ msg, charName, userName, characterId, renderTex
                                         </details>
                                     ) : null)}
                             </div>
+                            {signBar}
                             {memory}
                         </main>
                     )}

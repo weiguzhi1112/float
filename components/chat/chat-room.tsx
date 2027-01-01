@@ -135,6 +135,9 @@ import { ThoughtHistory } from "./thought-history";
 import { loadDrafts } from "@/lib/live-draft";
 import { CHAT_PREFS_EVENT, getChatPrefs, isAllSkinOff, setChatPrefs } from "@/lib/chat-prefs";
 import { buildBubbleCss } from "@/lib/chat-bubble-theme";
+import { FileCabinet } from "@/components/chat/file-cabinet";
+import { FolderOpen, ListChecks, NotebookPen, StickyNote } from "lucide-react";
+import { ChatBoard, type BoardKind } from "@/components/chat/chat-board";
 import { toggleChatScheme, useChatScheme } from "@/lib/chat-scheme";
 import { ChatImageStack } from "./chat-image-stack";
 import { IosMessageMenu, MessageDecor } from "./ios-message-menu";
@@ -674,6 +677,8 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
     showEmojiPanel: boolean;
     showStickerPanel: boolean;
     showPlusMenu: boolean;
+    onOpenCabinet: () => void;
+    onOpenBoard: (kind: BoardKind) => void;
     customPlusActions: RegisteredCustomAppChatPlusAction[];
     onClearQuote: () => void;
     onToggleOfflineMode: () => void;
@@ -717,6 +722,8 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
     showEmojiPanel,
     showStickerPanel,
     showPlusMenu,
+    onOpenCabinet,
+    onOpenBoard,
     customPlusActions,
     onClearQuote,
     onToggleOfflineMode,
@@ -812,6 +819,10 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
     const suggestEnabled = !inputLocked && !panelOpen && !suggestClosed && inputText.trim().length > 0;
     const chatScheme = useChatScheme();
     const plusMenuItems = [
+        { icon: <FolderOpen size={22} strokeWidth={1.5} color="var(--c-text)" />, label: "文件柜", onClick: onOpenCabinet },
+        { icon: <ListChecks size={22} strokeWidth={1.5} color="var(--c-text)" />, label: "约定清单", onClick: () => onOpenBoard("pact") },
+        { icon: <StickyNote size={22} strokeWidth={1.5} color="var(--c-text)" />, label: "冰箱贴", onClick: () => onOpenBoard("sticky_note") },
+        { icon: <NotebookPen size={22} strokeWidth={1.5} color="var(--c-text)" />, label: "接力手账", onClick: () => onOpenBoard("journal_line") },
         { icon: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--c-text)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2" /><circle cx="8.5" cy="8.5" r="1.5" /><polyline points="21 15 16 10 5 21" /></svg>, label: "照片墙", onClick: () => onOpenRichModal("photo") },
         { icon: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--c-text)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2" /><line x1="7" y1="8" x2="17" y2="8" /><line x1="7" y1="12" x2="14" y2="12" /><line x1="7" y1="16" x2="11" y2="16" /></svg>, label: "文字图片", onClick: () => onOpenRichModal("text_photo") },
         { icon: <AlertCircle size={22} strokeWidth={1.5} color="var(--c-text)" />, label: "系统指令", onClick: () => onOpenRichModal("system_instruction") },
@@ -1801,6 +1812,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     const groupCharacters = useMemo(() => [...groupCharMap.values()], [groupCharMap]);
     const groupCharacterNames = useMemo(() => groupCharacters.map(item => item.name).filter(Boolean).join("、"), [groupCharacters]);
 
+    const [showCabinet, setShowCabinet] = useState(false);
+    const [board, setBoard] = useState<BoardKind | null>(null);
     const activeRegexes = useMemo<RegexConfig[]>(() => {
         const bindings = loadBindingConfig();
         const activeSlot = resolveBinding(bindings, session.isGroup ? undefined : session.contactId, session.isGroup ? "group_chat" : "chat");
@@ -5728,7 +5741,13 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     } : undefined;
 
     return (
-        <div ref={wrapperRef} data-scheme={chatScheme} className={`session-${session.id} chat-room-wrapper ${chatSkin === "off" ? "chat-plain" : "chat-classic"} ${chatSkin === "glass" ? "chat-glass" : chatSkin === "mono" ? "chat-glass chat-mono" : chatSkin === "wechat" ? "chat-wechat" : chatSkin === "paper" ? "chat-paper" : chatSkin === "ios16" ? "chat-ios16" : pickup ? "chat-pickup" : ios6 ? "chat-ios6" : chatSkin === "x" ? "chat-x" : ""} ${session.isGroup ? "chat-classic-group" : ""} page-shell inset-0 flex flex-col z-20`} style={pickup ? { ...chatRoomBackgroundStyle, "--pk-name": JSON.stringify(session.alias || character?.name || "对方") } as React.CSSProperties : chatRoomBackgroundStyle} onTouchStart={handleSwipeStart} onTouchMove={handleSwipeMove} onTouchEnd={() => handleSwipeEnd(projectedMessages.find(m => m.id === swipeRef.current?.id))} onTouchCancel={() => handleSwipeEnd(undefined)} {...(bubbleCSS && chatSkin !== "off" ? { "data-bubble-custom": "" } : {})} {...(ios6 && bubbleCSS && !bubbleCSS.includes("--cc-me:#7dabe8;") ? { "data-i6-tint": "" } : {})} {...(bgLoading ? { "data-loading": "" } : {})} {...(bgImageResolved ? { "data-has-bg-image": "" } : {})} {...(showSettings ? { "data-settings-open": "" } : {})}>
+        <div ref={wrapperRef} data-cold={!session.isGroup && [...projectedMessages].reverse().find(m => m.mediaType === "cold_war" || m.mediaType === "make_up")?.mediaType === "cold_war" ? "" : undefined} data-scheme={chatScheme} className={`session-${session.id} chat-room-wrapper ${chatSkin === "off" ? "chat-plain" : "chat-classic"} ${chatSkin === "glass" ? "chat-glass" : chatSkin === "mono" ? "chat-glass chat-mono" : chatSkin === "wechat" ? "chat-wechat" : chatSkin === "paper" ? "chat-paper" : chatSkin === "ios16" ? "chat-ios16" : pickup ? "chat-pickup" : ios6 ? "chat-ios6" : chatSkin === "x" ? "chat-x" : ""} ${session.isGroup ? "chat-classic-group" : ""} page-shell inset-0 flex flex-col z-20`} style={pickup ? { ...chatRoomBackgroundStyle, "--pk-name": JSON.stringify(session.alias || character?.name || "对方") } as React.CSSProperties : chatRoomBackgroundStyle} onTouchStart={handleSwipeStart} onTouchMove={handleSwipeMove} onTouchEnd={() => handleSwipeEnd(projectedMessages.find(m => m.id === swipeRef.current?.id))} onTouchCancel={() => handleSwipeEnd(undefined)} {...(bubbleCSS && chatSkin !== "off" ? { "data-bubble-custom": "" } : {})} {...(ios6 && bubbleCSS && !bubbleCSS.includes("--cc-me:#7dabe8;") ? { "data-i6-tint": "" } : {})} {...(bgLoading ? { "data-loading": "" } : {})} {...(bgImageResolved ? { "data-has-bg-image": "" } : {})} {...(showSettings ? { "data-settings-open": "" } : {})}>
+            <style>{`.chat-room-wrapper[data-cold] [data-role="assistant"] .chat-msg-avatar, .chat-room-wrapper[data-cold] .chat-bubble-role-assistant { filter: grayscale(1); opacity: .75; }`}</style>
+            {board && <ChatBoard sessionId={session.id} kind={board} onClose={() => setBoard(null)}
+                onReply={(text) => { setBoard(null); chatTextInputRef.current?.appendText(text); }} />}
+            {showCabinet && <FileCabinet sessionId={session.id} characterId={session.isGroup ? undefined : session.contactId} charName={character?.name} userName={userIdentity?.name}
+                renderText={renderDisplayText} onClose={() => setShowCabinet(false)}
+                onReply={(text) => { setShowCabinet(false); chatTextInputRef.current?.appendText(text); }} />}
             {/* 气泡预设与颜色；放在自定义 CSS 之前，让自定义 CSS 仍可覆盖 */}
             {bubbleCSS && chatSkin !== "off" && <style dangerouslySetInnerHTML={{ __html: bubbleCSS }} />}
             {/* 美化室导入的点九气泡 */}
@@ -6766,6 +6785,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
 	                onTogglePlusMenu={() => { setShowPlusMenu(!showPlusMenu); setShowEmojiPanel(false); setShowStickerPanel(false); }}
 	                onToggleTheaterMode={toggleTheaterMode}
 	                onCloseTheaterMode={closeTheaterMode}
+	                onOpenBoard={(kind) => { setShowPlusMenu(false); setBoard(kind); }}
+	                onOpenCabinet={() => { setShowPlusMenu(false); setShowCabinet(true); }}
 	                onOpenRichModal={(modal) => { setShowPlusMenu(false); setRichModal(modal); }}
                 onOpenCustomPlusAction={handleOpenCustomPlusAction}
                 onStartVideoCall={() => { cancelFollowUp(session.id); setShowPlusMenu(false); setCallInitiator("user"); setShowVideoCall(true); }}

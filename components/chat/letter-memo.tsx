@@ -22,8 +22,8 @@ const btn: CSSProperties = { width: 48, height: 48, display: "grid", placeItems:
 /** ~~划掉的字~~ 显示成删除线 */
 const strike = (s: string) => s.split(/~~([\s\S]+?)~~/g).map((p, i) => (i % 2 ? <s key={i} style={{ opacity: .6 }}>{p}</s> : p));
 
-export function LetterMemo({ title, text, memory, onClose, onSave, onSwitch }: {
-    title: string; text: string; memory: ReactNode; onClose: () => void; onSave: () => void; onSwitch: () => void;
+export function LetterMemo({ title, text, memory, footer, onClose, onSave, onSwitch }: {
+    title: string; text: string; memory: ReactNode; footer?: ReactNode; onClose: () => void; onSave: () => void; onSwitch: () => void;
 }) {
     const [showMemory, setShowMemory] = useState(false);
     const dark = useChatScheme() === "dark";
@@ -53,6 +53,7 @@ export function LetterMemo({ title, text, memory, onClose, onSave, onSwitch }: {
                             <div style={{ whiteSpace: "pre-wrap", paddingTop: 8 }}>{strike(pieces[i + 1].trim())}</div>
                         </details>
                     ) : null)}
+                {footer}
             </div>
             <div style={{ position: "absolute", top: "calc(env(safe-area-inset-top,0px) + 44px)", left: 20, right: 20, display: "flex", justifyContent: "space-between" }}>
                 <div style={glass}><button type="button" style={btn} aria-label="返回" onClick={onClose}><ChevronLeft size={28} /></button></div>

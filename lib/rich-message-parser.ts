@@ -72,6 +72,14 @@ const RICH_PATTERNS: {
     build: (m: RegExpMatchArray) => ParsedMessagePart;
 }[] = [
     {
+        regex: /\[打了又删[：:]([^\]]+)\]/,
+        build: (m) => ({ content: "", mediaType: "deleted_draft", mediaData: { label: m[1].trim() } }),
+    },
+    {
+        regex: /\[(约定|便签|手账|冷战|和好)[：:]([^\]]+)\]/,
+        build: (m) => ({ content: "", mediaType: ({ 约定: "pact", 便签: "sticky_note", 手账: "journal_line", 冷战: "cold_war", 和好: "make_up" } as const)[m[1] as "约定" | "便签" | "手账" | "冷战" | "和好"], mediaData: { label: m[2].trim() } }),
+    },
+    {
         // 3段格式：[红包:金额:个数:留言]
         regex: new RegExp(`\\[红包${C}(\\d+(?:\\.\\d+)?)${C}(\\d+)${C}([^\\]]*)\\]`),
         build: (m) => ({
@@ -642,8 +650,18 @@ export function parseAIResponse(rawText: string, previousState: StateValue[]): P
     const fileHeld = rawText.replace(FILE_RE, (_m, kind: string, title: string, body: string) => {
         const raw = body.trim();
         const summary = raw.match(/^摘要[：:](.*)/);
-        const fileBody = raw.slice(summary?.[0].length ?? 0).trim().replace(/^```\w*\n?|\n?```$/g, "");
-        return `\n\n\x00SHOT_${shots.push({ content: "", mediaType: "letter_file", mediaData: { fileKind: kind === "网页" ? "html" : "letter", fileTitle: title.trim(), fileBody, fileSummary: summary?.[1].trim() } }) - 1}\x00\n\n`;
+        let rest = raw.slice(summary?.[0].length ?? 0).trim();
+        const lock = rest.match(/^解锁[：:]\s*(\d{4}-\d{1,2}-\d{1,2})(?:[ T](\d{1,2}:\d{2}))?[^\n]*/);
+        let unlockAt: string | undefined;
+        if (lock) {
+            const [y, mo, d] = lock[1].split("-").map(Number);
+            const [h, mi] = (lock[2] ?? "0:00").split(":").map(Number);
+            const when = new Date(y, mo - 1, d, h, mi);
+            if (!Number.isNaN(when.getTime())) unlockAt = when.toISOString();
+            rest = rest.slice(lock[0].length).trim();
+        }
+        const fileBody = rest.replace(/^```\w*\n?|\n?```$/g, "");
+        return `\n\n\x00SHOT_${shots.push({ content: "", mediaType: "letter_file", mediaData: { fileKind: kind === "网页" ? "html" : "letter", fileTitle: title.trim(), fileBody, fileSummary: summary?.[1].trim(), unlockAt } }) - 1}\x00\n\n`;
     });
     let protected_ = fileHeld.replace(SHOT_RE, (...m) => `\n\n\x00SHOT_${shots.push(buildShotPart(m.slice(0, 4))) - 1}\x00\n\n`);
     // Protect ```html...``` blocks
