@@ -1230,8 +1230,8 @@ function applyAiReactions(msg: ChatMessage): ChatMessage {
 }
 
 /** 手机动作发出后插一条系统提示，并让打开着的聊天室立刻刷新 */
-function pushMacroNotice(sessionId: string): void {
-    pushChatMessage({ sessionId, role: "system", content: "动了一下你的手机" });
+function pushMacroNotice(sessionId: string, content: string): void {
+    pushChatMessage({ sessionId, role: "system", content });
     window.dispatchEvent(new CustomEvent("chat-messages-updated", { detail: { sessionId } }));
 }
 
@@ -1256,7 +1256,7 @@ export function pushChatMessage(msg: Omit<ChatMessage, "id" | "createdAt" | "sta
     if (newMsg.role === "assistant") newMsg = applyRelationDirectives(applyAiReactions(newMsg));
 
     if (newMsg.role === "assistant") newMsg = { ...newMsg, content: takeAgentDirective(takeLockDirective(newMsg.content, newMsg.sessionId, newMsg.createdAt), newMsg.sessionId, newMsg.createdAt) };
-    if (newMsg.role === "assistant") newMsg = { ...newMsg, content: takeMacroDirective(newMsg.content, newMsg.sessionId, newMsg.createdAt, () => pushMacroNotice(msg.sessionId)) };
+    if (newMsg.role === "assistant") newMsg = { ...newMsg, content: takeMacroDirective(newMsg.content, newMsg.sessionId, newMsg.createdAt, text => pushMacroNotice(msg.sessionId, text)) };
     if (newMsg.role === "assistant") newMsg = { ...newMsg, content: takeDrafts(newMsg.content, newMsg.sessionId, newMsg.id) };
 
     _messagesCache.push(newMsg);

@@ -775,11 +775,11 @@ function extractOpenAICompatibleText(data: {
 function parseOpenAIToolCall(value: unknown): LlmToolCall {
     const call = value as { id?: string; function?: { name?: string; arguments?: string } };
     const name = String(call.function?.name ?? "");
-    const argsText = String(call.function?.arguments ?? "{}");
+    const argsText = call.function?.arguments ?? "{}";
     return {
         id: String(call.id || `tool_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`),
         name,
-        args: parseStrictArgs(argsText),
+        args: objectArgs(argsText),
     };
 }
 
@@ -943,15 +943,22 @@ function parseGeminiStreamDelta(data: unknown): LlmStreamDelta {
     return { content, reasoning, toolCallDeltas: toolCallDeltas.length > 0 ? toolCallDeltas : undefined };
 }
 
-function parseStrictArgs(value: string): Record<string, unknown> {
-    if (!value.trim()) return {};
-    const parsed = JSON.parse(value) as unknown;
-    return objectArgs(parsed);
+/** 解析不了的参数放在这个字段里带给执行器：只让这一次调用失败，不打断整条回复 */
+export const ARG_ERROR_KEY = "__argError";
+
+/** 无参数工具常收到 null、[] 或空串，有些接口还把对象再包一层字符串；认不出来返回 null */
+export function coerceToolArgs(value: unknown, depth = 0): Record<string, unknown> | null {
+    if (value == null || (Array.isArray(value) && value.length === 0)) return {};
+    if (typeof value === "string") {
+        if (!value.trim()) return {};
+        if (depth > 2) return null;
+        try { return coerceToolArgs(JSON.parse(value), depth + 1); } catch { return null; }
+    }
+    return typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 }
 
 function objectArgs(value: unknown): Record<string, unknown> {
-    if (value && typeof value === "object" && !Array.isArray(value)) return value as Record<string, unknown>;
-    throw new Error("工具参数必须是 JSON object。");
+    return coerceToolArgs(value) ?? { [ARG_ERROR_KEY]: String(JSON.stringify(value)).slice(0, 200) };
 }
 
 function messageForLog(message: LlmRequestMessage): { role: string; content: string | LLMContentPart[]; marker?: string } {

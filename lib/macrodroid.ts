@@ -62,42 +62,57 @@ const allowed = (s: MacroSetting, sessionId?: string) => !!sessionId && s.sessio
 // 按顺序一步步发，中间等手机做完；某步发不出去就停下
 let queue: Promise<void> = Promise.resolve();
 type Step = MacroAction & { text: string };
-function runSteps(setting: MacroSetting, steps: Step[], auto: boolean, onSent: () => void) {
+function runSteps(setting: MacroSetting, steps: Step[], auto: boolean, notify: (text: string) => void) {
     queue = queue.then(async () => {
+        const names = (list: Step[]) => list.map(s => s.name).join("、");
         const list = steps.map(s => s.text ? `${s.name}：${s.text}` : s.name).join("\n");
-        if (!auto && !window.confirm(`角色想操作你的手机：\n${list}\n\n允许吗？`)) return steps.forEach(s => log(`${s.name}　已拒绝`));
-        let notified = false;
-        for (const step of steps) {
-            try { await fireAction(setting, step, step.text); }
-            catch (e) { log(`${step.name}　发送失败：${e instanceof Error ? e.message : String(e)}`); throw e; }
-            log(`${step.name}　已发出`);
-            // 一组动作只提示一次；被拒绝或没发出去就不提示
-            if (!notified) { notified = true; onSent(); }
-            await new Promise(done => setTimeout(done, 2500));
+        if (!auto && !window.confirm(`角色想操作你的手机：\n${list}\n\n允许吗？`)) {
+            steps.forEach(s => log(`${s.name}　已拒绝`));
+            return notify(`你拒绝了手机动作：${names(steps)}`);
         }
+        for (let i = 0; i < steps.length; i += 1) {
+            const step = steps[i];
+            try { await fireAction(setting, step, step.text); }
+            catch (e) {
+                log(`${step.name}　发送失败：${e instanceof Error ? e.message : String(e)}`);
+                const done = i ? `动了一下你的手机：${names(steps.slice(0, i))}；` : "";
+                return notify(`${done}手机动作没发出去：${names(steps.slice(i))}`);
+            }
+            log(`${step.name}　已发出`);
+            if (i < steps.length - 1) await new Promise(done => setTimeout(done, 2500));
+        }
+        // 整组做完只提示一次，写明做了哪些
+        notify(`动了一下你的手机：${names(steps)}`);
     }).catch(e => console.warn("[macrodroid]", e));
 }
 
 export function macroPrompt(sessionId?: string): string {
     const s = getMacro();
     return allowed(s, sessionId)
-        ? `【手机动作】你可以触发对方手机上的这些动作：${readyActions(s).map(a => a.note ? `${a.name}（${a.note}）` : a.name).join("、")}。只在对方要求或明确同意时，单独一行写 [手机:动作名]，需要附带内容时写 [手机:动作名|内容]。动作名照抄。要连续操作就按顺序写多行（最多 5 步）。你看不到执行结果，不要声称已经成功。`
+        ? `【手机动作】你可以触发对方手机上的这些动作：${readyActions(s).map(a => a.note ? `${a.name}（${a.note}）` : a.name).join("、")}。只在对方要求或明确同意时，单独一行写 [手机:动作名]，需要附带内容时写 [手机:动作名|内容]。动作名照抄。要连续操作就按顺序写多行（最多 5 步）。发出、失败或被拒绝会以系统提示告诉你；看到提示前不要说已经做好，失败或被拒绝时不要自行重试。`
         : "";
 }
 
-export function takeMacroDirective(content: string, sessionId: string, createdAt: string, onSent: () => void): string {
+export function takeMacroDirective(content: string, sessionId: string, createdAt: string, notify: (text: string) => void): string {
     const s = getMacro();
-    if (!allowed(s, sessionId)) return content;
+    // 绑定的聊天里，即使动作刚被停用，指令原文也不该露出来
+    if (!sessionId || s.sessionId !== sessionId) return content;
     const calls: Step[] = [];
-    const rest = content.replace(/\[手机[:：]\s*([^\]\n|｜]{1,40})(?:[|｜]([^\]\n]{0,200}))?\]/g, (_, name: string, text = "") => {
-        const action = readyActions(s).find(a => a.name === name.trim());
+    const unknown: string[] = [];
+    const key = (v: string) => v.replace(/[\s"'“”「」]/g, "").toLowerCase();
+    const rest = content.replace(/[\[【]手机[:：]\s*([^\]】\n|｜]{1,40})(?:[|｜]([^\]】\n]{0,200}))?[\]】]/g, (_, name: string, text = "") => {
+        const action = readyActions(s).find(a => key(a.name) === key(name));
         if (action) calls.push({ ...action, text: text.trim() });
+        else unknown.push(name.trim());
         return "";
     });
     if (rest === content) return content;
     // 补进来的旧消息不触发；一条消息最多 5 步
     if (Date.now() - new Date(createdAt).getTime() < 5 * 60_000) {
-        if (calls.length) setTimeout(() => runSteps(s, calls.slice(0, 5), !!s.auto, onSent), 0);
+        setTimeout(() => {
+            if (unknown.length) notify(`没有可用的手机动作：${unknown.join("、")}`);
+            if (calls.length) runSteps(s, calls.slice(0, 5), !!s.auto, notify);
+        }, 0);
     }
     // 只有指令的消息留空（聊天室会隐藏空气泡），提示改由系统消息显示
     return rest.trim();

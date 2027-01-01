@@ -65,6 +65,7 @@ import {
     type LlmToolCall,
     type LlmToolCallDelta,
     type LlmToolDefinition,
+    coerceToolArgs,
 } from "./llm-provider-adapter";
 import { setDebugPromptSnapshot, type DebugPromptSnapshot } from "./debug-store";
 import { extractFinishReason } from "./api-helpers";
@@ -1127,7 +1128,8 @@ function finalizeStreamToolCalls(drafts: Map<number, StreamToolCallDraft>): { ca
                 continue;
             }
         }
-        if (!args || typeof args !== "object" || Array.isArray(args)) {
+        args = coerceToolArgs(args);
+        if (!args) {
             truncatedNames.push(draft.name);
             continue;
         }

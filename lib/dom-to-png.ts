@@ -3,6 +3,20 @@
 
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
+/** 代理把图片包成 {_binary, data: base64} 返回，要拆开；类型不准的按文件头纠正，否则 GIF 会变成坏图 */
+async function readBlob(res: Response): Promise<Blob | null> {
+    let blob = await res.blob();
+    if (blob.type.includes("json")) {
+        const wrapped = await blob.text().then(JSON.parse).catch(() => null);
+        if (wrapped?._binary) blob = new Blob([Uint8Array.from(atob(wrapped.data), c => c.charCodeAt(0))], { type: wrapped.contentType });
+    }
+    if (blob.type.includes("json") || blob.type.startsWith("text/html")) return null;
+    const head = await blob.slice(0, 12).text();
+    const type = head.startsWith("GIF8") ? "image/gif" : head.slice(1, 4) === "PNG" ? "image/png"
+        : head.includes("WEBP") ? "image/webp" : "";
+    return type && blob.type !== type ? new Blob([blob], { type }) : blob;
+}
+
 function toDataUrl(url: string, cache: Map<string, Promise<string>>): Promise<string> {
     if (url.startsWith("data:")) return Promise.resolve(url);
     let hit = cache.get(url);
@@ -18,7 +32,8 @@ function toDataUrl(url: string, cache: Map<string, Promise<string>>): Promise<st
                 }).catch(() => null);
             }
             if (!res?.ok) return BLANK;
-            const blob = await res.blob();
+            const blob = await readBlob(res);
+            if (!blob) return BLANK;
             return new Promise<string>(resolve => {
                 const reader = new FileReader();
                 reader.onload = () => resolve(String(reader.result));

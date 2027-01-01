@@ -7,6 +7,7 @@ import type {
     RestToolPackageConfig,
     McpServerConfig,
 } from "./settings-types";
+import { ARG_ERROR_KEY } from "./llm-provider-adapter";
 import { loadWeatherSource, lookupWeather } from "./weather";
 import { formatSearchHits, loadWebSource, readWebPage, searchWeb } from "./web-sources";
 import {
@@ -484,6 +485,10 @@ async function executeSingleToolCall(
     hint: ToolExecutionHint,
 ): Promise<ToolResult> {
     throwIfAborted(context?.signal);
+    const badArgs = call.args?.[ARG_ERROR_KEY];
+    if (badArgs !== undefined) {
+        return { name: call.name, success: false, error: `工具“${call.name}”的参数格式不对，需要 JSON 对象，实际收到：${badArgs}` };
+    }
     const preferredType = hint.toolType && hint.toolType !== "auto" && hint.toolType !== "script" ? hint.toolType : undefined;
     const restTools = loadRestTools();
     const restPackages = loadRestToolPackages();
