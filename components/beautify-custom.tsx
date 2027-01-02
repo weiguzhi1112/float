@@ -40,6 +40,12 @@ export function BeautifyCustom() {
             <b>“拍一拍”后缀</b>
             <input aria-label="拍一拍后缀" style={input} value={v.pokeSuffix || ""} placeholder="例如：的小脑袋" onChange={e => patch({ pokeSuffix: e.target.value })} />
             <span style={{ opacity: 0.6 }}>效果：小明 拍了拍 你{v.pokeSuffix?.trim()}</span>
+            <b>头像样式</b>
+            <div className="bt-row">
+                {([["default", "默认"], ["circle", "圆形"], ["square", "方形"], ["hidden", "隐藏"]] as const).map(([id, label]) => <button type="button" key={id} style={{ flex: 1 }} aria-pressed={(v.avatar || "default") === id} onClick={() => patch({ avatar: id })}>{label}</button>)}
+            </div>
+            <b>输入框提示文字</b>
+            <input aria-label="输入框提示文字" style={input} value={v.inputHint || ""} placeholder="留空则用美化自带的" onChange={e => patch({ inputHint: e.target.value })} />
             <b>聊天字体</b>
             <div className="bt-row">
                 <label className="bt-file" style={{ flex: 1 }}>导入字体 (ttf / otf / woff)<input type="file" accept=".ttf,.otf,.woff,.woff2" hidden onChange={e => { loadFont(e.target.files?.[0]); e.target.value = ""; }} /></label>

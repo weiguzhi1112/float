@@ -1046,7 +1046,7 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
                 disabled={inputLocked}
                 placeholder={inputLocked
                     ? (isSpectator ? "围观中，你不在这个群里" : `禁言中，剩余${Math.ceil(muteRemainingMs / 60000)}分钟`)
-                    : (theaterMode ? "写下番外指令..." : ins ? "iMessage" : pickup ? "输入文字或发送语音" : ios6 || ios16 ? "iMessage" : x ? "Message" : plain ? undefined : wechat ? "可按住 转文字" : paperName !== undefined ? "TYPING" : "iMessage 信息")}
+                    : (theaterMode ? "写下番外指令..." : loadCustomV().inputHint?.trim() ? loadCustomV().inputHint!.trim() : ins ? "iMessage" : pickup ? "输入文字或发送语音" : ios6 || ios16 ? "iMessage" : x ? "Message" : plain ? undefined : wechat ? "可按住 转文字" : paperName !== undefined ? "TYPING" : "iMessage 信息")}
                 {...holdVoice.inputProps}
             />
             {holdVoice.overlay}
@@ -6519,6 +6519,9 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                         {...(activeMessageId === msg.id ? { "data-active": "" } : {})}
                                     >
                                         {recallNotice(customV, msg.role === "user" ? "你" : (msg.senderName || character?.name || "对方"))}
+                                        {msg.role === "user" && !msg.mediaType && msg.content && (
+                                            <button type="button" className="ui-bare-btn" style={{ marginLeft: 6, color: "#576b95" }} onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); chatTextInputRef.current?.appendText(msg.content); }}>重新编辑</button>
+                                        )}
                                         {/* 防撤回：只改显示，消息本身仍是已撤回状态 */}
                                         {(paperText.antiRecall || customV.antiRecall) && msg.role !== "user" && (
                                             <div className="break-words whitespace-pre-wrap" style={{ marginTop: 4, maxWidth: 260 }}>原消息：{msg.content || msg.mediaData?.label || getChatMessagePreview({ ...msg, isRetracted: false })}</div>

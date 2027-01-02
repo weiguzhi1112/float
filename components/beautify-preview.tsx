@@ -9,7 +9,7 @@ import { getChatPrefs, skinClass } from "@/lib/chat-prefs";
 import { useChatScheme } from "@/lib/chat-scheme";
 import { loadChatSessions, type ChatMessage, type ChatSession } from "@/lib/chat-storage";
 import { loadCharacters } from "@/lib/character-storage";
-import { customFontCSS } from "@/lib/custom-v";
+import { customFontCSS, customHideCSS, loadCustomV } from "@/lib/custom-v";
 import { themeBoxCSS } from "@/lib/theme-box";
 // 顺序与 chat-room.tsx 保持一致
 import "@/components/chat/chat-classic.css";
@@ -54,6 +54,7 @@ export function BubblePreview({ text, bubbleCSS }: { text: string; bubbleCSS: st
                 {prefs.skin === "wechat" && <style dangerouslySetInnerHTML={{ __html: themeBoxCSS() }} />}
                 <style dangerouslySetInnerHTML={{ __html: bubbleCSS }} />
                 <style dangerouslySetInnerHTML={{ __html: customFontCSS() }} />
+                <style dangerouslySetInnerHTML={{ __html: customHideCSS(loadCustomV()) }} />
                 {session?.customCSS && <SessionCustomCSS css={session.customCSS} scope={`.session-${id}`} />}
                 <div className="page-body chat-room-main-pane flex flex-col gap-4" style={{ flex: "none", overflow: "visible" }}>
                     {rows.map(([role, content], i) => {

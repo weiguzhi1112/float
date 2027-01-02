@@ -3,7 +3,7 @@ import { kvGet, kvSet } from "@/lib/kv-db";
 
 const STORE = "beautify-custom-v";
 export const CUSTOM_V_EVENT = "custom-v-updated";
-export type CustomV = { antiRecall?: boolean; recallText?: string; typingText?: string; font?: string; fontName?: string; timeStyle?: "default" | "seconds" | "hidden"; hideUnread?: boolean; pokeSuffix?: string };
+export type CustomV = { antiRecall?: boolean; recallText?: string; typingText?: string; font?: string; fontName?: string; timeStyle?: "default" | "seconds" | "hidden"; hideUnread?: boolean; pokeSuffix?: string; inputHint?: string; avatar?: "default" | "circle" | "square" | "hidden" };
 
 export function loadCustomV(): CustomV {
     try { return JSON.parse(kvGet(STORE) || "{}") || {}; } catch { return {}; }
@@ -19,7 +19,15 @@ export function formatFullTime(value: string) {
 }
 export const customHideCSS = (v: CustomV) =>
     (v.hideUnread ? ".chat-room-wrapper .page-header .i16-unread{display:none}" : "")
-    + (v.timeStyle === "hidden" ? ".chat-room-wrapper .page-body .chat-time-label{display:none}" : "");
+    + (v.timeStyle === "hidden" ? ".chat-room-wrapper .page-body .chat-time-label{display:none}" : "")
+    + avatarCSS(v.avatar);
+
+function avatarCSS(shape: CustomV["avatar"]): string {
+    const box = ".chat-room-wrapper.chat-room-wrapper .chat-msg-wrapper .chat-msg-avatar";
+    if (shape === "hidden") return `${box}{display:none!important}`;
+    if (shape === "circle" || shape === "square") return `${box},${box} > div,${box} img{border-radius:${shape === "circle" ? "50%" : "6px"}!important}`;
+    return "";
+}
 
 export function customFontCSS(v: CustomV = loadCustomV()): string {
     if (!v.font?.startsWith("data:")) return "";
