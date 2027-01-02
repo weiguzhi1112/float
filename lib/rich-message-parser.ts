@@ -72,6 +72,11 @@ const RICH_PATTERNS: {
     build: (m: RegExpMatchArray) => ParsedMessagePart;
 }[] = [
     {
+        // 角色发出后又撤回：落库时标记为已撤回（见 pushChatMessage）
+        regex: /\[撤回[：:]([^\]]+)\]/,
+        build: (m) => ({ content: m[1].trim(), mediaData: { selfRecall: true } }),
+    },
+    {
         regex: /\[打了又删[：:]([^\]]+)\]/,
         build: (m) => ({ content: "", mediaType: "deleted_draft", mediaData: { label: m[1].trim() } }),
     },

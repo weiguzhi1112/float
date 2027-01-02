@@ -3,17 +3,17 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import { hydrateKvDb, kvSet } from "@/lib/kv-db";
+import { BubblePreview } from "@/components/beautify-preview";
+import { BeautifyCustom } from "@/components/beautify-custom";
 import { BeautifyThemeBox } from "@/components/beautify-theme-box";
-import { BUBBLE_STORE, bubbleRule, loadBubbles, loadPresets, parseNinePatch, savePresets, type Box, type BubblePreset, type Bubble, type Bubbles, type Side } from "@/lib/nine-patch";
+import { BUBBLE_STORE, chatBubbleCSS, loadBubbles, loadPresets, parseNinePatch, savePresets, type Box, type BubblePreset, type Bubble, type Bubbles, type Side } from "@/lib/nine-patch";
 
 const CSS = `
 .bt{position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;background:var(--c-bg,#fff);color:var(--c-text,#222);padding-top:var(--page-header-safe-top,48px)}
 .bt button,.bt .bt-file{font:inherit;font-size:14px;min-height:40px;padding:0 16px;border-radius:999px;background:#8882;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 .bt [aria-pressed=true],.bt .bt-file{background:#38acfc;color:#fff}
 .bt-row{display:flex;gap:8px;align-items:center}
-.bt-stage{padding:16px;display:flex;flex-direction:column;gap:12px;background:#8881;max-height:40%;overflow:auto;flex-shrink:0}
-.bt-msg{max-width:78%;align-self:flex-start;white-space:pre-wrap;word-break:break-word;background:#8883;padding:10px 14px;border-radius:10px}
-.bt-msg.user{align-self:flex-end}
+.bt-stage{background:#8881;max-height:40%;overflow:auto;flex-shrink:0}
 .bt-body{flex:1;overflow-y:auto;padding:12px 16px calc(env(safe-area-inset-bottom) + 16px);display:flex;flex-direction:column;gap:10px;font-size:13px}
 .bt-body input[type=range]{flex:1;min-width:0}
 `;
@@ -21,7 +21,7 @@ const EDGES = ["上", "右", "下", "左"];
 
 export function BeautifyApp({ onClose }: { onClose: () => void }) {
     const [all, setAll] = useState<Bubbles>({});
-    const [tab, setTab] = useState<"bubble" | "theme">("bubble");
+    const [tab, setTab] = useState<"bubble" | "theme" | "custom">("bubble");
     const [side, setSide] = useState<Side>("assistant");
     const [text, setText] = useState("今天想聊点什么？");
     const [tip, setTip] = useState("");
@@ -67,21 +67,17 @@ export function BeautifyApp({ onClose }: { onClose: () => void }) {
 
     return (
         <div className="bt">
-            <style>{CSS + (["assistant", "user"] as const).map(s => all[s] ? bubbleRule(`.bt .bt-msg.${s}`, all[s]!) : "").join("")}</style>
+            <style>{CSS}</style>
             <div className="bt-row" style={{ padding: "4px 8px 8px", justifyContent: "space-between" }}>
                 <button type="button" aria-label="返回" onClick={onClose}><ChevronLeft size={22} /></button>
                 <b>美化室</b>
                 <span style={{ width: 54 }} />
             </div>
             <div className="bt-row" style={{ padding: "0 16px 8px" }}>
-                {([["bubble", "气泡"], ["theme", "主题盒子"]] as const).map(([id, label]) => <button type="button" key={id} style={{ flex: 1 }} aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>)}
+                {([["bubble", "气泡"], ["theme", "主题盒子"], ["custom", "定制"]] as const).map(([id, label]) => <button type="button" key={id} style={{ flex: 1 }} aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>)}
             </div>
-            {tab === "theme" ? <BeautifyThemeBox /> : <>
-            <div className="bt-stage">
-                <div className="bt-msg assistant">{text}</div>
-                <div className="bt-msg user">好</div>
-                <div className="bt-msg user">{"这是一条比较长的消息，用来检查气泡拉伸后\n边角和文字位置是否正常。"}</div>
-            </div>
+            {tab === "theme" ? <BeautifyThemeBox /> : tab === "custom" ? <BeautifyCustom /> : <>
+            <BubblePreview text={text} bubbleCSS={chatBubbleCSS(all)} />
             <div className="bt-body">
                 <div className="bt-row">
                     {([["assistant", "对方气泡"], ["user", "我的气泡"]] as const).map(([id, name]) => <button type="button" key={id} style={{ flex: 1 }} aria-pressed={side === id} onClick={() => { setSide(id); setTip(""); }}>{name}</button>)}

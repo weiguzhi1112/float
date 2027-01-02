@@ -85,7 +85,7 @@ import { useKeyboardDismissAutoSend } from "@/components/chat/use-keyboard-dismi
 import { cancelBailoutKey } from "@/lib/push-bailout-client";
 import { PENDING_REPLY_PREFIX } from "@/lib/friend-request-engine";
 import type { UserIdentity } from "@/components/settings/user-identity";
-import { Bell, Phone, Menu, Search, UserX, Ellipsis, Volume2, MessageCircle, Plus, Smile, Sticker, MapPin, Video, AlertCircle, Blocks, Check, Trash2, User, ChevronLeft, ChevronRight, Clapperboard, Clock, Gift, Languages, Loader2, MoreHorizontal, X, Sun, Moon, Star, ChevronDown, SlidersHorizontal, AudioLines, Camera, Mic, Sparkles, Heart, PartyPopper, Image as ImageIcon } from "lucide-react";
+import { Bell, Phone, Menu, Search, UserX, Ellipsis, Volume2, MessageCircle, Plus, Smile, Sticker, MapPin, Video, AlertCircle, Blocks, Check, Trash2, User, ChevronLeft, ChevronRight, Clapperboard, Clock, Gift, Languages, Loader2, MoreHorizontal, X, Sun, Moon, Star, ChevronDown, SlidersHorizontal, AudioLines, Camera, Mic, Sparkles, Heart, PartyPopper } from "lucide-react";
 import { setDebugChatState } from "@/lib/debug-store";
 import { BLOCK_TAG, getBlockState, setBlock } from "@/lib/chat-block";
 import { SessionCustomCSS } from "@/components/ui/session-custom-css";
@@ -129,8 +129,9 @@ import "./chat-wechat.css";
 import "./chat-paper.css";
 import "./chat-ios16.css";
 import "./chat-ins.css";
+import { CUSTOM_V_EVENT, customFontCSS, customHideCSS, formatFullTime, loadCustomV, recallNotice } from "@/lib/custom-v";
 import { themeBoxCSS, THEME_BOX_EVENT } from "@/lib/theme-box";
-import { formatInsActive, formatInsDay, formatInsTime, InsSmilePlus, InsSticker, InsPlus, InsCamera } from "./chat-ins";
+import { formatInsActive, formatInsDay, formatInsTime, InsSmilePlus, InsSticker, InsPlus, InsCamera, InsProfile, InsMedia } from "./chat-ins";
 import "./chat-pickup.css";
 import "./chat-ios6.css";
 import "./chat-x.css";
@@ -138,7 +139,7 @@ import "./chat-plain.css";
 import { I16Icon } from "./ios16-icons";
 import { ThoughtHistory } from "./thought-history";
 import { loadDrafts } from "@/lib/live-draft";
-import { CHAT_PREFS_EVENT, getChatPrefs, isAllSkinOff, setChatPrefs } from "@/lib/chat-prefs";
+import { CHAT_PREFS_EVENT, getChatPrefs, isAllSkinOff, setChatPrefs, skinClass } from "@/lib/chat-prefs";
 import { buildBubbleCss } from "@/lib/chat-bubble-theme";
 import { FileCabinet } from "@/components/chat/file-cabinet";
 import { FolderOpen, ListChecks, NotebookPen, StickyNote } from "lucide-react";
@@ -1369,6 +1370,13 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     const [paperText, setPaperText] = useState(() => getChatPrefs(session.id));
     const pickup = chatSkin === "pickup";
     const ios6 = chatSkin === "ios6";
+    const [customV, setCustomV] = useState(loadCustomV);
+    useEffect(() => {
+        const apply = () => setCustomV(loadCustomV());
+        apply();
+        window.addEventListener(CUSTOM_V_EVENT, apply);
+        return () => window.removeEventListener(CUSTOM_V_EVENT, apply);
+    }, []);
     const [themeCSS, setThemeCSS] = useState(themeBoxCSS);
     useEffect(() => {
         const apply = () => setThemeCSS(themeBoxCSS());
@@ -5850,7 +5858,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
     } : undefined;
 
     return (
-        <div ref={wrapperRef} data-cold={!session.isGroup && [...projectedMessages].reverse().find(m => m.mediaType === "cold_war" || m.mediaType === "make_up")?.mediaType === "cold_war" ? "" : undefined} data-scheme={chatScheme} className={`session-${session.id} chat-room-wrapper ${chatSkin === "off" ? "chat-plain" : "chat-classic"} ${chatSkin === "glass" ? "chat-glass" : chatSkin === "mono" ? "chat-glass chat-mono" : chatSkin === "wechat" ? "chat-wechat" : chatSkin === "paper" ? "chat-paper" : chatSkin === "ios16" ? "chat-ios16" : pickup ? "chat-pickup" : ios6 ? "chat-ios6" : chatSkin === "x" ? "chat-x" : chatSkin === "ins" ? "chat-ins" : ""} ${session.isGroup ? "chat-classic-group" : ""} page-shell inset-0 flex flex-col z-20`} style={pickup ? { ...chatRoomBackgroundStyle, "--pk-name": JSON.stringify(session.alias || character?.name || "对方") } as React.CSSProperties : chatRoomBackgroundStyle} onTouchStart={handleSwipeStart} onTouchMove={handleSwipeMove} onTouchEnd={() => handleSwipeEnd(projectedMessages.find(m => m.id === swipeRef.current?.id))} onTouchCancel={() => handleSwipeEnd(undefined)} {...(bubbleCSS && chatSkin !== "off" ? { "data-bubble-custom": "" } : {})} {...(ios6 && bubbleCSS && !bubbleCSS.includes("--cc-me:#7dabe8;") ? { "data-i6-tint": "" } : {})} {...(bgLoading ? { "data-loading": "" } : {})} {...(bgImageResolved ? { "data-has-bg-image": "" } : {})} {...(showSettings ? { "data-settings-open": "" } : {})}>
+        <div ref={wrapperRef} data-cold={!session.isGroup && [...projectedMessages].reverse().find(m => m.mediaType === "cold_war" || m.mediaType === "make_up")?.mediaType === "cold_war" ? "" : undefined} data-scheme={chatScheme} className={`session-${session.id} chat-room-wrapper ${skinClass(chatSkin)} ${session.isGroup ? "chat-classic-group" : ""} page-shell inset-0 flex flex-col z-20`} style={pickup ? { ...chatRoomBackgroundStyle, "--pk-name": JSON.stringify(session.alias || character?.name || "对方") } as React.CSSProperties : chatRoomBackgroundStyle} onTouchStart={handleSwipeStart} onTouchMove={handleSwipeMove} onTouchEnd={() => handleSwipeEnd(projectedMessages.find(m => m.id === swipeRef.current?.id))} onTouchCancel={() => handleSwipeEnd(undefined)} {...(bubbleCSS && chatSkin !== "off" ? { "data-bubble-custom": "" } : {})} {...(ios6 && bubbleCSS && !bubbleCSS.includes("--cc-me:#7dabe8;") ? { "data-i6-tint": "" } : {})} {...(bgLoading ? { "data-loading": "" } : {})} {...(bgImageResolved ? { "data-has-bg-image": "" } : {})} {...(showSettings ? { "data-settings-open": "" } : {})}>
             <style>{`.chat-room-wrapper[data-cold] [data-role="assistant"] .chat-msg-avatar, .chat-room-wrapper[data-cold] .chat-bubble-role-assistant { filter: grayscale(1); opacity: .75; }`}</style>
             {board && <ChatBoard sessionId={session.id} kind={board} onClose={() => setBoard(null)}
                 onReply={(text) => { setBoard(null); chatTextInputRef.current?.appendText(text); }} />}
@@ -5861,6 +5869,9 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
             {bubbleCSS && chatSkin !== "off" && <style dangerouslySetInnerHTML={{ __html: bubbleCSS }} />}
             {/* 美化室的主题盒子：只给微信美化换图标 */}
             {chatSkin === "wechat" && themeCSS && <style dangerouslySetInnerHTML={{ __html: themeCSS }} />}
+            {/* 定制：隐藏项与聊天字体 */}
+            <style dangerouslySetInnerHTML={{ __html: customHideCSS(customV) }} />
+            {customV.font && <style dangerouslySetInnerHTML={{ __html: customFontCSS(customV) }} />}
             {/* 美化室导入的点九气泡 */}
             <style dangerouslySetInnerHTML={{ __html: chatBubbleCSS() }} />
             {/* Custom CSS Injection for this session — scoped to prevent leaking */}
@@ -5890,9 +5901,9 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                         <span className="chat-classic-name">
                         {chatSkin === "ins" ? (<>
                             <b>{session.isGroup ? (session.groupName || "群聊") : (session.alias || character?.name || `User_${session.contactId.slice(-4)}`)}</b>
-                            <small>{(memoir ? memoir.typing : isGenerating || isOfflineGenerating) ? "Typing…" : offlineMode ? "Offline mode" : session.isGroup ? `${session.participantIds?.length || 0} members` : formatInsActive([...messages].reverse().find(m => m.role === "assistant")?.createdAt)}</small>
+                            <small>{(memoir ? memoir.typing : isGenerating || isOfflineGenerating) ? customV.typingText?.trim() || "Typing…" : offlineMode ? "Offline mode" : session.isGroup ? `${session.participantIds?.length || 0} members` : formatInsActive([...messages].reverse().find(m => m.role === "assistant")?.createdAt)}</small>
                         </>) : (memoir ? memoir.typing : isGenerating || isOfflineGenerating) ? (
-                            <>{offlineMode && !memoir ? "线下生成中" : "对方正在输入"}<span className="chat-typing-dots"><i/><i/><i/></span></>
+                            <>{offlineMode && !memoir ? "线下生成中" : customV.typingText?.trim() || "对方正在输入"}<span className="chat-typing-dots"><i/><i/><i/></span></>
                         ) : (<>
                         {offlineMode ? "线下 · " : ""}
                         {session.isGroup
@@ -6184,8 +6195,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                 {chatSkin === "ins" && !offlineMode && !hasMore && (
                     <div className="ins-intro">
                         <div className="ins-cards">
-                            <button type="button" onClick={() => setShowSettings(true)}><User size={15} strokeWidth={2} />View profile</button>
-                            <button type="button" onClick={() => setShowCabinet(true)}><ImageIcon size={15} strokeWidth={2} />Shared media</button>
+                            <button type="button" onClick={() => setShowSettings(true)}><InsProfile />View profile</button>
+                            <button type="button" onClick={() => setShowCabinet(true)}><InsMedia />Shared media</button>
                         </div>
                         <span className="ins-day">{formatInsDay(messages[0]?.createdAt)}</span>
                         <p>This is the start of your conversation. Say hello, ask how their day is going, or share something that made you smile.</p>
@@ -6396,7 +6407,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                 <div className="flex justify-center w-full">
                                     <span className="chat-sys-msg chat-time-label py-[2px] px-2 rounded select-none">
                                         {/* 当天只有 HH:mm；iMessage 皮肤补上「今天」 */}
-                                        {chatSkin === "ins" ? <span>{formatInsTime(msg.createdAt)}</span> : <span>{/^\d\d:\d\d$/.test(formatChatUiTime(msg.createdAt)) && <b className="chat-time-today">今天 </b>}{formatChatUiTime(msg.createdAt)}</span>}
+                                        {customV.timeStyle === "seconds" ? <span>{formatFullTime(msg.createdAt)}</span> : chatSkin === "ins" ? <span>{formatInsTime(msg.createdAt)}</span> : <span>{/^\d\d:\d\d$/.test(formatChatUiTime(msg.createdAt)) && <b className="chat-time-today">今天 </b>}{formatChatUiTime(msg.createdAt)}</span>}
                                     </span>
                                 </div>
                             )}
@@ -6483,7 +6494,7 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                                         const target = msg.mediaData?.pokeTarget || (msg.role === "user" ? (character?.name || "对方") : "你");
                                                         const displaySender = sender === userIdentity?.name ? "你" : sender;
                                                         const displayTarget = target === userIdentity?.name ? "你" : target;
-                                                        return `${displaySender} 拍了拍 ${displayTarget}`;
+                                                        return `${displaySender} 拍了拍 ${displayTarget}${customV.pokeSuffix?.trim() || ""}`;
                                                     })()
                                                     : formatSysMsgForUI(msg.content, msg)}
                                             </>
@@ -6507,7 +6518,11 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                                         className="chat-sys-msg mx-auto relative cursor-pointer"
                                         {...(activeMessageId === msg.id ? { "data-active": "" } : {})}
                                     >
-                                        {msg.role === "user" ? "你" : (character?.name || "对方")}撤回了一条消息
+                                        {recallNotice(customV, msg.role === "user" ? "你" : (msg.senderName || character?.name || "对方"))}
+                                        {/* 防撤回：只改显示，消息本身仍是已撤回状态 */}
+                                        {(paperText.antiRecall || customV.antiRecall) && msg.role !== "user" && (
+                                            <div className="break-words whitespace-pre-wrap" style={{ marginTop: 4, maxWidth: 260 }}>原消息：{msg.content || msg.mediaData?.label || getChatMessagePreview({ ...msg, isRetracted: false })}</div>
+                                        )}
                                         {activeMessageId === msg.id && renderDeleteOnlyContextMenu(() => handleDeleteMessage(getStoredActionMessageId(msg)), () => startMultiSelectFromMessage(msg))}
                                     </div>
                                 ) : (

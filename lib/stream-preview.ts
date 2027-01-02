@@ -67,6 +67,7 @@ export function cleanStreamText(raw: string, options?: { stripXmlTags?: readonly
     text = text.replace(MEDIA_DIRECTIVE_RE, "📎 ");
     text = text.replace(INCOMPLETE_MEDIA_DIRECTIVE_RE, "📎 ");
     // 引用壳只隐藏标签，保留后面的实际回复。
+    text = text.replace(/\[撤回\s*[:：][^\]]*(?:\]|$)/g, "");
     text = text.replace(/\[引用\s*[:：][^\]\r\n]*\]/g, "");
     text = text.replace(/\[引用\s*[:：][^\]\r\n]*$/g, "");
     // 动作标签（朋友圈/发帖/静默等）与拍一拍通知不进入正文预览。

@@ -164,6 +164,7 @@ const PRIMARY_DATA_MODULES: DataModuleDefinition[] = [
           "ai_phone_diy_templates_v1",
           "ai_phone_theme_profile_v1",
           "beautify-theme-box",
+          "beautify-custom-v",
           "css-schemes-v1",
           "chat-app-custom-css",
           "music-custom-css",

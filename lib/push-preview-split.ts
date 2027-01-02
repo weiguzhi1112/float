@@ -15,6 +15,7 @@ function humanizeSegment(segment: string): string {
     const marker = segment.match(/^\[([^\][：:]{1,12})[：:]([\s\S]*?)\]$/);
     if (!marker) return segment;
     const kind = marker[1];
+    if (kind === "撤回") return "撤回了一条消息";
     if (/表情包/.test(kind)) return "[表情包]";
     if (/图片|照片|图片描述/.test(kind)) return `发了一张照片: ${marker[2].slice(0, 40)}`;
     if (/语音/.test(kind)) return "[语音]";

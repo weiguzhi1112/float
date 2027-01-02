@@ -27,8 +27,7 @@ export function bubbleRule(selector: string, b: Bubble): string {
         + `${selector}::before,${selector}::after{display:none}`;
 }
 
-export function chatBubbleCSS(): string {
-    const all = loadBubbles();
+export function chatBubbleCSS(all: Bubbles = loadBubbles()): string {
     return (["assistant", "user"] as const).map(side => all[side]
         ? bubbleRule(`${".chat-room-wrapper".repeat(8)} .chat-bubble-role-${side}:not(.chat-bubble-media)`, all[side]!) : "").join("");
 }

@@ -146,6 +146,7 @@ export type ChatMessage = {
     mediaData?: { route?: import("./map-providers").RouteData;
         amount?: number;          // 红包/转账金额
         count?: number;           // 红包个数
+        selfRecall?: boolean; // 角色自己撤回的消息
         label?: string;           // 红包留言/转账备注/照片描述/位置名/表情名
         address?: string;         // 位置分享的详细地址
         liveVideoRef?: string;    // 实况图的视频部分（IndexedDB id）
@@ -1246,6 +1247,8 @@ export function pushChatMessage(msg: Omit<ChatMessage, "id" | "createdAt" | "sta
         order: getNextMessageOrder(msg.sessionId),
         status: msg.status || "sent"
     };
+
+    if (newMsg.role === "assistant" && newMsg.mediaData?.selfRecall) newMsg = { ...newMsg, isRetracted: true };
 
     // 聊天插件织入点：消息落库前同步改写（全部消息路径都会经过这里）
     const pluginResult = runChatPluginTransformSync("message.beforePersist", { message: newMsg });

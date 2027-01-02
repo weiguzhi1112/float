@@ -1,6 +1,6 @@
 // 单个会话的外观与回复偏好
 export const CHAT_PREFS_EVENT = "chat-prefs-updated";
-export type ChatPrefs = { autoReply?: boolean; quoteTranslate?: boolean; preset?: string; meColor?: string; themColor?: string; meTextColor?: string; themTextColor?: string; timeColor?: string; opacity?: number; skin?: "classic" | "glass" | "mono" | "wechat" | "ios16" | "pickup" | "ios6" | "x" | "paper" | "ins" | "off"; paperStatus?: string; paperTitle?: string; paperStatusAuto?: boolean };
+export type ChatPrefs = { autoReply?: boolean; antiRecall?: boolean; quoteTranslate?: boolean; preset?: string; meColor?: string; themColor?: string; meTextColor?: string; themTextColor?: string; timeColor?: string; opacity?: number; skin?: "classic" | "glass" | "mono" | "wechat" | "ios16" | "pickup" | "ios6" | "x" | "paper" | "ins" | "off"; paperStatus?: string; paperTitle?: string; paperStatusAuto?: boolean };
 
 // 总开关：打开后所有聊天都按「关闭」显示，各聊天原来选的美化保留不动
 const ALL_OFF_KEY = "chat-skin-off-all";
@@ -31,4 +31,11 @@ export function setChatPrefs(sessionId: string, patch: ChatPrefs): ChatPrefs {
     try { localStorage.setItem(`chat-prefs:${sessionId}`, JSON.stringify(next)); } catch {}
     if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(CHAT_PREFS_EVENT, { detail: sessionId }));
     return getChatPrefs(sessionId);
+}
+
+/** 聊天室根节点的美化 class：真机和美化室预览共用，保证两边一致 */
+export function skinClass(skin: ChatPrefs["skin"]): string {
+    if (skin === "off") return "chat-plain";
+    const extra = { glass: "chat-glass", mono: "chat-glass chat-mono", wechat: "chat-wechat", paper: "chat-paper", ios16: "chat-ios16", pickup: "chat-pickup", ios6: "chat-ios6", x: "chat-x", ins: "chat-ins", classic: "" }[skin || "classic"];
+    return `chat-classic ${extra}`;
 }

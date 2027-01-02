@@ -1160,6 +1160,10 @@ export function ChatSettingsPanel({
                         <div className="menu-label-group"><span className="menu-label">自动回复</span><span className="menu-desc">发送消息后TA自动回复，无需收起键盘才触发，仅对本聊天生效</span></div>
                         <div className="menu-right"><Toggle checked={!!prefs.autoReply} onChange={v => savePrefs({ autoReply: v })} /></div>
                     </div>
+                    <div className="menu-item">
+                        <div className="menu-label-group"><span className="menu-label">防撤回</span><span className="menu-desc">TA撤回的消息仍能看到原文，TA不会知道，仅对本聊天生效</span></div>
+                        <div className="menu-right"><Toggle checked={!!prefs.antiRecall} onChange={v => savePrefs({ antiRecall: v })} /></div>
+                    </div>
                     {!session.isGroup && isAgentComputerConfigured() && (
                         <button className="menu-item" onClick={() => setShowComputer(true)}>
                             <ChatInfoIcon icon={Laptop} color={BINDING_ACCENTS.memory} />
