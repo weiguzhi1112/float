@@ -2,6 +2,7 @@
 // 把 AI 引擎接到 Float：用角色绑定的 API、实时读角色卡、由后台心跳驱动。
 // Float 打开时运行；关闭期间不运行。
 
+import { twitterWorldBookText } from "@/lib/twitter-worldbook";
 import { bgSetInterval } from "./bg-timer";
 import { buzzWave, trickle, type BuzzResult } from "./twitter-buzz";
 import { loadCharacters } from "./character-storage";
@@ -41,9 +42,11 @@ async function logCall(row: TwAiLog): Promise<void> {
 function makeDeps(world: TwWorld, api: ApiConfig): EngineDeps {
     return {
         llm: async (input, label, maxTokens) => {
-            const lore = (await twitterDb.worlds.get(world.id))?.lore?.trim();
+            const saved = await twitterDb.worlds.get(world.id);
+            const lore = saved?.lore?.trim();
+            const books = saved?.worldBookIds?.length ? twitterWorldBookText(saved.worldBookIds, input.map(m => String(m.content)).join("\n")) : "";
             const activities = (await twitterDb.communities.where("worldId").equals(world.id).toArray()).flatMap(c => c.activity && c.activity.endsAt > Date.now() ? [`社区「${c.name}」正在办活动：${c.activity.title}`] : []);
-            const background = [lore && `# 本世界的世界观（所有内容都要符合）\n${lore}`, activities.length && `# 社区活动（感兴趣才参与）\n${activities.join("\n")}`].filter(Boolean).join("\n\n");
+            const background = [lore && `# 本世界的世界观（所有内容都要符合）\n${lore}`, books && `# 世界书设定（所有内容都要符合）\n${books}`, activities.length && `# 社区活动（感兴趣才参与）\n${activities.join("\n")}`].filter(Boolean).join("\n\n");
             const messages: typeof input = background ? [{ role: "system", content: background }, ...input] : input;
             const settings = (await twitterDb.agentState.get(world.id))?.ai ?? {};
             const choice = settings.tasks?.[taskOfLabel(label)];

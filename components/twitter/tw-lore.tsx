@@ -4,18 +4,34 @@ import { useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { twitterDb as db } from "@/lib/twitter-db";
 import { nudgeWorld } from "@/lib/twitter-agent-service";
+import { loadWorldBooks } from "@/lib/settings-storage";
 import { PageHeader, useTw } from "./tw-ui";
 
 export function LorePage() {
     const { world, back, run } = useTw();
     const [text, setText] = useState<string | null>(null);
-    useEffect(() => { void db.worlds.get(world.id).then(w => setText(w?.lore ?? "")); }, [world.id]);
+    const [bound, setBound] = useState<string[]>([]);
+    const [books] = useState(() => loadWorldBooks());
+    useEffect(() => { void db.worlds.get(world.id).then(w => { setText(w?.lore ?? ""); setBound(w?.worldBookIds ?? []); }); }, [world.id]);
+    const toggle = (id: string) => {
+        const next = bound.includes(id) ? bound.filter(x => x !== id) : [...bound, id];
+        setBound(next);
+        void run(() => db.worlds.update(world.id, { worldBookIds: next }), "世界书已更新");
+    };
     return (
         <>
             <PageHeader onBack={back} title="世界观" sub={world.name} />
             <p className="tw-hint">写下时代背景、地点、规则和流行的话题。之后新生成的角色、推文和私信会按这里的设定来，已经发出的内容不会改。</p>
             <textarea className="tw-lore" aria-label="世界观设定" maxLength={2000} disabled={text === null} value={text ?? ""} placeholder="例如：近未来的海滨城市，人人都在讨论即将举行的灯会……" onChange={e => setText(e.target.value)} />
             <div className="tw-pad"><button type="button" className="tw-btn" disabled={text === null} onClick={() => void run(() => db.worlds.update(world.id, { lore: text!.trim() }), "世界观已保存")}>保存</button></div>
+            <p className="tw-hint">绑定世界书：勾选后，常驻条目和命中关键词的条目会带进推文、评论和私信。</p>
+            {books.length === 0 && <p className="tw-hint">还没有世界书，先去设置里新建或导入。</p>}
+            {books.map(book => (
+                <label key={book.id} className="tw-pad tw-book">
+                    <input type="checkbox" disabled={text === null} checked={bound.includes(book.id)} onChange={() => toggle(book.id)} />
+                    <span>{book.name}<small> {book.entries.length} 条</small></span>
+                </label>
+            ))}
         </>
     );
 }

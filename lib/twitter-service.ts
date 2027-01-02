@@ -2,6 +2,7 @@
 // 「Twitter」唯一的写入口。界面和以后的 AI 行为都必须走这里：
 // 每个函数先核对 principal 能否使用该账号、目标是否同属一个世界，再在事务里落库。
 
+import { recordTwitterMemory } from "./twitter-memory";
 import { twitterDb as db } from "./twitter-db";
 import {
     TW_MAX_IMAGES, TW_MAX_VIDEO_BYTES, TW_TEXT_LIMIT,
@@ -211,6 +212,12 @@ export async function createPost(principal: TwPrincipal, input: CreatePostInput)
         }
         return post;
     });
+    // User 和角色发的推记进记忆
+    const author = await db.accounts.get(saved.authorId);
+    if (saved.text && (author?.kind === "user" || author?.kind === "char")) {
+        const characterId = (await db.worlds.get(saved.worldId))?.characterId;
+        if (characterId) recordTwitterMemory(characterId, `tw_post_${saved.id}`, `${author.name} ${saved.replyToId ? "回复" : "发推"}：${saved.text}`, saved.createdAt);
+    }
     // 通知 AI 角色：User 有新动静
     if (principal.type === "user") await db.agentState.where("worldId").equals(saved.worldId).modify(s => { s.dirtyAt ??= Date.now(); });
     return saved;

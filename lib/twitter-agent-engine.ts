@@ -492,7 +492,7 @@ async function replyDm(world: TwWorld, state: TwAgentState, deps: EngineDeps, fo
         if (!persona) throw new TwitterError("找不到这个角色的设定");
         const [history, relation, user] = await Promise.all([thread(message.fromId, account.id), db.relations.get([account.id, world.userAccountId]), db.accounts.get(world.userAccountId)]);
         const text = await deps.llm([
-            { role: "system", content: `你是社交网络用户 ${account.name}（@${account.handle}），正在回私信。保持自己的性格和说话方式，不必迎合对方，也可以不回。只根据设定和对话内容，不要编造共同经历。只输出 JSON：{"reply":"回复内容，不想回就留空"}` },
+            { role: "system", content: `你是社交网络用户 ${account.name}（@${account.handle}），正在回私信。保持自己的性格和说话方式，不必迎合对方，也可以不回。只根据设定和对话内容，不要编造共同经历。对方的「[打赏] …」直接到账，道谢或回应就行。你想打赏对方时让 reply 只写「[打赏] ¥金额 留言」，只在合适时用。对方发来「[红包] …」时，要收下就让 reply 只写「[收款] 加原文后面那部分」，要退回只写「[退还] 加原文后面那部分」，一字不改。只输出 JSON：{"reply":"回复内容，不想回就留空"}` },
             { role: "user", content: `# 你的设定\n${persona}\n\n对方是 ${user?.name}，你们的关系：${relation?.label || "不熟"}\n\n# 最近的私信\n${history.slice(-20).map(m => `${m.fromId === account.id ? "你" : "对方"}：${m.text || "[图片]"}`).join("\n")}` },
         ], "Twitter 私信回复", 2000);
         const root = parseJsonObject(text);

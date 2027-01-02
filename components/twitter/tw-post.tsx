@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type MouseEvent } from "react";
-import { Bookmark, Copy, Heart, MessageCircle, MoreHorizontal, PenLine, Pin, Play, Quote, Repeat2, Trash2, UserMinus, UserPlus, VolumeX, Volume2, Ban, BarChart2 } from "lucide-react";
+import { Bookmark, Copy, Heart, MessageCircle, MoreHorizontal, PenLine, Pin, Play, Quote, Repeat2, Trash2, UserMinus, UserPlus, VolumeX, Volume2, Ban, BarChart2, Gift } from "lucide-react";
+import { sendDm } from "@/lib/twitter-dm";
+import { creditWalletBalance, payWithWalletBalance } from "@/lib/wallet-storage";
 import { AS_USER, deletePost, setBlock, setBookmark, setFollow, setLike, setMute, setPinned, setRepost, votePoll } from "@/lib/twitter-service";
 import { accountByHandle, loadProfile } from "@/lib/twitter-queries";
 import { TW_SHORT_LIMIT, type TwAccount, type TwFeedItem, type TwMedia, type TwPostView } from "@/lib/twitter-types";
@@ -98,6 +100,29 @@ export function RelationItems({ target }: { target: TwAccount }) {
     );
 }
 
+// 给角色的推文打赏：扣钱包余额，记录发到私信里
+function TipForm({ target, excerpt }: { target: TwAccount; excerpt: string }) {
+    const { accounts, closeSheet, toast } = useTw();
+    const [sum, setSum] = useState("");
+    const amount = Math.round(Number(sum) * 100) / 100;
+    const tip = () => {
+        closeSheet();
+        const note = excerpt ? `打赏了推文「${excerpt.replace(/\s+/g, " ").slice(0, 20)}」` : "打赏了你的推文";
+        const paid = payWithWalletBalance({ amount, title: "推特打赏", detail: note, category: "转账" });
+        if (!paid.ok) { toast(paid.error ?? "付款失败"); return; }
+        sendDm(accounts.user.id, target.id, `[打赏] ¥${amount.toFixed(2)} ${note}`).then(
+            () => toast("打赏成功"),
+            () => { creditWalletBalance(amount, "推特退款", note, "聊天退款"); toast("打赏失败，钱已退回余额"); });
+    };
+    return (
+        <div className="tw-confirm">
+            <h2>打赏 @{target.handle}</h2>
+            <input className="tw-dm-extra-input" autoFocus type="number" inputMode="decimal" min="0.01" step="0.01" placeholder="金额（从钱包余额扣）" aria-label="打赏金额" value={sum} onChange={e => setSum(e.target.value)} />
+            <button type="button" className="tw-btn" disabled={!(amount > 0)} onClick={tip}>打赏</button>
+        </div>
+    );
+}
+
 function PostMenu({ view, onDeleted }: { view: TwPostView; onDeleted?: () => void }) {
     const { accounts, run, closeSheet, openSheet, toast } = useTw();
     const mine = view.author.id === accounts.user.id || view.author.id === accounts.couple.id;
@@ -108,6 +133,7 @@ function PostMenu({ view, onDeleted }: { view: TwPostView; onDeleted?: () => voi
                 closeSheet();
                 try { await navigator.clipboard.writeText(view.post.text); toast("已复制"); } catch { toast("系统不允许复制，请长按选取文字"); }
             }}>复制正文</SheetItem>}
+            {view.author.kind === "char" && <SheetItem icon={<Gift size={20} />} onClick={() => openSheet(<TipForm target={view.author} excerpt={view.post.text} />)}>打赏</SheetItem>}
             {!mine && <RelationItems target={view.author} />}
             {mine && <SheetItem danger icon={<Trash2 size={20} />} onClick={() => openSheet(
                 <ConfirmSheet title="删除这条推文？" text="点赞、转发和收藏会一起消失，别人的回复会保留。删除后无法恢复。" action="删除"

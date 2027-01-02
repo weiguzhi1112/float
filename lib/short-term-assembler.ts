@@ -19,6 +19,7 @@ import { loadGameProjectionEntries } from "./game-storage";
 import { loadDiaryEntries } from "./diary-entry-storage";
 import type { DiaryEntry, DiaryEntryBlock } from "./diary-entry-types";
 import { loadNoteWallProjectionEntries } from "./notewall-memory";
+import { loadTwitterMemoryEvents } from "./twitter-memory";
 import { loadXiaohongshuProjectionEntries } from "./xiaohongshu-memory";
 import { formatXiaohongshuShareForPrompt } from "./chat-share";
 import { loadBlackMarketTheaterProjectionEntries } from "./black-market-storage";
@@ -684,6 +685,17 @@ export function loadNativeTimeline(
                 timeAware,
                 timestampOptions,
             }),
+        });
+    }
+
+    // ── Twitter projections ──
+    for (const event of loadTwitterMemoryEvents(characterId, { afterTimestamp: options?.afterTimestamp })) {
+        entries.push({
+            id: event.id,
+            sourceApp: "custom_app",
+            sourceDetail: "custom_app_event",
+            timestamp: event.timestamp,
+            content: formatStoredPromptEventContent(event.content, { label: "推特", timestamp: event.timestamp, timeAware, timestampOptions }),
         });
     }
 

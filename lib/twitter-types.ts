@@ -12,6 +12,7 @@ export type TwWorld = {
     coupleAccountId: string;
     createdAt: number;
     lore?: string;
+    worldBookIds?: string[];
 };
 
 export type TwAccount = {
