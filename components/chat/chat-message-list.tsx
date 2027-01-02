@@ -898,7 +898,7 @@ function SessionItem({ session, onSelect, onLongPress, isPinned }: { session: Ch
                 </div>
                 <div className="flex justify-between items-center gap-2">
                     <span className="ts-13 text-[var(--c-text)] opacity-80 truncate font-normal">
-                        {preview || getLastNonEmptyPreview(session.id)}
+                        {(preview || getLastNonEmptyPreview(session.id)).replace(/(\S)[ \t]*💬\s*$/u, "$1")}
                     </span>
                 </div>
             </div>

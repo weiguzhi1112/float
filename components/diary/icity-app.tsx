@@ -66,6 +66,8 @@ export function ICityApp({ onBack }: { onBack: () => void }) {
     const [me, setMe] = useState(() => kvGet("icity-avatar") || "");
     const [name, setName] = useState(() => kvGet("icity-name") || "me");
     const [nick, setNick] = useState(() => kvGet("icity-nick") || "");
+    const [bio, setBio] = useState(() => kvGet("icity-bio") || "");
+    const [cover, setCover] = useState(() => kvGet("icity-cover") || "");
 
     const save = (next: Post[]) => { setPosts(next); kvSet(KEY, JSON.stringify(next)); };
     const [marks, setMarks] = useState(marksOf);
@@ -229,7 +231,8 @@ export function ICityApp({ onBack }: { onBack: () => void }) {
                     <div key={k} className="icy-row"><span>{k}</span><small>{n} 篇</small></div>
                 ))}
                 {view === "me" && <div className="icy-me">
-                    <div className="icy-hero">
+                    <div className="icy-hero" style={cover ? { backgroundImage: `url(${cover})` } : undefined}>
+                        <label className="icy-cover"><Camera size={14} />换封面<input type="file" accept="image/*" hidden onChange={e => { const f = e.target.files?.[0]; if (f) shrink(f, url => { kvSet("icity-cover", url); setCover(url); }); }} /></label>
                         <button type="button" aria-label="返回" onClick={onBack}><Settings size={32} /></button>
                         <span><Crown size={32} fill="#f5b52e" color="#e0463a" /><Send size={32} /></span>
                     </div>
@@ -237,6 +240,7 @@ export function ICityApp({ onBack }: { onBack: () => void }) {
                         <label className="icy-avatar">{face()}<input type="file" accept="image/*" hidden onChange={e => { const f = e.target.files?.[0]; if (f) shrink(f, url => { kvSet("icity-avatar", url); setMe(url); }); }} /></label>
                         <label className="icy-nick"><span className="icy-fit" data-v={nick || "昵称"}><input id="icy-nick" value={nick} size={1} maxLength={16} placeholder="昵称" aria-label="我的昵称" onChange={e => { setNick(e.target.value); kvSet("icity-nick", e.target.value); }} /></span></label>
                         <label className="icy-name">@<span className="icy-fit" data-v={name || "ID"}><input value={name} size={1} placeholder="ID" aria-label="我的 ID" onChange={e => { setName(e.target.value); kvSet("icity-name", e.target.value); }} /></span></label>
+                        <label className="icy-bio"><input value={bio} maxLength={30} placeholder="写一句个性签名" aria-label="个性签名" onChange={e => { setBio(e.target.value); kvSet("icity-bio", e.target.value); }} /></label>
                         <p className="icy-pills">
                             <button type="button" onClick={() => setView("honor")}>{worn ?? "+ 我的市民称号"}</button>
                             <button type="button" onClick={() => setView("honor")}>勋章 {honor.medals.filter(m => m.done).length}/{honor.medals.length}</button>

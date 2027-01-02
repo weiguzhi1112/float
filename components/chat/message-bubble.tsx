@@ -692,7 +692,7 @@ export const BilingualTextBlock = memo(function BilingualTextBlock({
 });
 
 function TextBubble({ content, onActionSelect, defaultTranslationExpanded = false }: { content: string; onActionSelect?: (text: string) => void; defaultTranslationExpanded?: boolean }) {
-    return <BilingualTextBlock text={content} onActionSelect={onActionSelect} mode="markdown" defaultExpanded={defaultTranslationExpanded} />;
+    return <BilingualTextBlock text={content.replace(/(\S)[ \t]*💬\s*$/u, "$1")} onActionSelect={onActionSelect} mode="markdown" defaultExpanded={defaultTranslationExpanded} />;
 }
 
 // ── Red Packet ─────────────────────────────

@@ -991,7 +991,7 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
                         if (!fxOpen) return null;
                         // 阻止默认行为，点菜单时输入框里的选区和键盘不会丢
                         return (
-                            <div role="menu" aria-label="发送特效" onPointerDown={e => e.preventDefault()} style={{ alignSelf: "flex-end", width: 168, marginBottom: 6, borderRadius: 18, overflow: "hidden", background: "rgba(40,40,44,.86)", backdropFilter: "blur(20px)", color: "#fff", boxShadow: "0 8px 28px #0005" }}>
+                            <div role="menu" aria-label="发送特效" onPointerDown={e => e.preventDefault()} style={{ position: "absolute", right: 6, bottom: "calc(100% + 8px)", zIndex: 30, width: 168, borderRadius: 18, overflow: "hidden", background: "rgba(40,40,44,.86)", backdropFilter: "blur(20px)", color: "#fff", boxShadow: "0 8px 28px #0005" }}>
                                 {([["echo", "💬", "文字铺屏"], ["fireworks", "🎆", "烟花"], ["hearts", "💗", "爱心"], ["confetti", "🎊", "礼花"]] as const)
                                     .filter(([effect]) => effect !== "echo" || canEcho)
                                     .map(([effect, icon, label]) => <button type="button" role="menuitem" key={effect} onClick={() => send(effect)} style={{ display: "flex", gap: 10, width: "100%", border: 0, borderBottom: "1px solid #ffffff1f", background: "none", color: "inherit", padding: "11px 16px", fontSize: 15 }}><span>{icon}</span>{label}</button>)}
