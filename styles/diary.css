@@ -4095,7 +4095,8 @@
 .icy-cal > div { display:grid; grid-template-columns:repeat(7,1fr); gap:4px 0; justify-items:center; } .icy-cal small { color:var(--mute); font-size:12px; }
 .icy .icy-cal > div button { position:relative; width:36px; height:36px; border-radius:50%; font-size:14px; } .icy .icy-cal button[data-today] { font-weight:700; color:#4a88c7; } .icy .icy-cal button[aria-pressed="true"] { background:#4a88c7; color:#fff; }
 .icy-cal button[data-written]::after { content:""; position:absolute; left:50%; bottom:3px; width:4px; height:4px; margin-left:-2px; border-radius:50%; background:currentColor; }
-.icy-cal .icy-stats { display:block; padding:2px 0 8px; }
+.icy-cal .icy-cal-stats { display:block; padding:2px 0 8px; }
+.icy .icy-zoom { position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center; background:#000e; } .icy .icy-zoom img { max-width:100%; max-height:100%; object-fit:contain; }
 /* 输入框按文字宽度收缩，昵称和 ID 才能正好居中 */
 .icy-fit { display:inline-grid; max-width:80%; overflow:hidden; } .icy-fit::after { content:attr(data-v); grid-area:1/1; visibility:hidden; white-space:pre; }
 .icy .icy-fit input { grid-area:1/1; width:100%; min-width:0; padding:0; font:inherit; color:inherit; text-align:center; }

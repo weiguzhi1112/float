@@ -70,6 +70,7 @@ export function ICityApp({ onBack }: { onBack: () => void }) {
     const [cover, setCover] = useState(() => kvGet("icity-cover") || "");
     const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
     const [picked, setPicked] = useState("");
+    const [zoom, setZoom] = useState("");
     // 正在编辑的日记；同时暂存没发出去的草稿
     const [editing, setEditing] = useState<{ id: string; draft: string; form: typeof form } | null>(null);
     const edit = (p: Post) => { setEditing({ id: p.id, draft, form }); setDraft(p.text); setForm({ title: p.title, place: p.place, photo: p.photo, secret: p.secret, sealed: p.sealed }); setView("write"); };
@@ -181,7 +182,8 @@ export function ICityApp({ onBack }: { onBack: () => void }) {
                 {view === "detail" && current && <div className="icy-detail">
                     <article className="icy-card">
                         <div className="icy-who">{face(current.who)}<small>{current.who ? byId.get(current.who)?.name : `@${name}`}</small></div>
-                        <div className="icy-body">{current.title && <h3>{current.title}</h3>}<p>{current.text}</p>{current.photo && <img src={current.photo} alt="" />}</div>
+                        <div className="icy-body">{current.title && <h3>{current.title}</h3>}<p>{current.text}</p>{current.photo && <img src={current.photo} alt="" onClick={() => setZoom(current.photo ?? "")} />}</div>
+                        {zoom && <button type="button" className="icy-zoom" aria-label="关闭大图" onClick={() => setZoom("")}><img src={zoom} alt="" /></button>}
                         <time><Clock size={18} />{new Date(current.at).toLocaleString("sv-SE").slice(0, 16)}</time>
                         <nav>
                             <button type="button" aria-pressed={!!current.liked} onClick={() => patch(current.id, x => ({ liked: !x.liked }))}><Heart size={20} fill={current.liked ? "currentColor" : "none"} />喜欢</button>
@@ -246,7 +248,7 @@ export function ICityApp({ onBack }: { onBack: () => void }) {
                     return <>
                         <div className="icy-cal">
                             <p><button type="button" aria-label="上个月" onClick={() => turn(-1)}><ChevronLeft size={20} /></button><b>{y}年{m + 1}月</b><button type="button" aria-label="下个月" onClick={() => turn(1)}><ChevronRight size={20} /></button></p>
-                            <small className="icy-stats">本月 {inMonth.length} 篇 · {inMonth.reduce((n, p) => n + Array.from(p.text.replace(/\s/g, "")).length, 0)} 字 · 连续记录 {streak} 天</small>
+                            <small className="icy-cal-stats">本月 {inMonth.length} 篇 · {inMonth.reduce((n, p) => n + Array.from(p.text.replace(/\s/g, "")).length, 0)} 字 · 连续记录 {streak} 天</small>
                             <div>
                                 {Array.from("日一二三四五六", w => <small key={w}>{w}</small>)}
                                 {Array.from({ length: new Date(y, m, 1).getDay() }, (_, n) => <span key={`gap${n}`} />)}

@@ -62,6 +62,7 @@ export type TwEdge = { worldId: string; fromId: string; toId: string; createdAt:
 
 export type TwDraft = {
     id: string;
+    more?: string[]; // 串推第二条起
     worldId: string;
     accountId: string;
     text: string;

@@ -63,6 +63,17 @@ export function bindSession(sessionId: string) {
     syncIdentity();
 }
 
+/** 通话借用完悬浮窗后，把桌宠原样放回去（用已经写好的台词） */
+export async function restorePetOnDesktop(): Promise<void> {
+    const device = getDevice();
+    if (!device) return;
+    const partner = boundPartner();
+    const lines = petLines()?.idle;
+    if (!partner || !lines) return device.stopPet();
+    const look = await partnerLook(partner.sessionId);
+    await device.startPet({ name: look.name, avatar: look.avatar, lines });
+}
+
 /** 网页在后台时没法现场生成，放出去之前让角色先写好一批 */
 export async function putPetOnDesktop(): Promise<string | undefined> {
     const device = getDevice();

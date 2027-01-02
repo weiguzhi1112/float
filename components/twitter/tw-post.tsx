@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type MouseEvent } from "react";
-import { Bookmark, Copy, Heart, MessageCircle, MoreHorizontal, PenLine, Pin, Play, Quote, Repeat2, Trash2, UserMinus, UserPlus, VolumeX, Volume2, Ban } from "lucide-react";
+import { Bookmark, Copy, Heart, MessageCircle, MoreHorizontal, PenLine, Pin, Play, Quote, Repeat2, Trash2, UserMinus, UserPlus, VolumeX, Volume2, Ban, BarChart2 } from "lucide-react";
 import { AS_USER, deletePost, setBlock, setBookmark, setFollow, setLike, setMute, setPinned, setRepost, votePoll } from "@/lib/twitter-service";
 import { accountByHandle, loadProfile } from "@/lib/twitter-queries";
 import { TW_SHORT_LIMIT, type TwAccount, type TwFeedItem, type TwMedia, type TwPostView } from "@/lib/twitter-types";
@@ -116,9 +116,16 @@ function PostMenu({ view, onDeleted }: { view: TwPostView; onDeleted?: () => voi
     );
 }
 
+// 浏览量是模拟的：按帖子 id 给一个固定起点，再随互动上涨
+function viewsOf(view: TwPostView) {
+    const seed = Array.from(view.post.id).reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 7);
+    return 20 + seed % 380 + view.likes * 23 + view.reposts * 61 + view.quotes * 57 + view.replies * 37;
+}
+
 export function PostActions({ view }: { view: TwPostView }) {
-    const { viewer, run, compose, openSheet, closeSheet } = useTw();
+    const { viewer, run, compose, openSheet, closeSheet, toast } = useTw();
     const id = view.post.id;
+    const views = viewsOf(view);
     return (
         <div className="tw-actions">
             <button type="button" aria-label={`回复，${view.replies} 条`} onClick={stop(() => compose({ replyToId: id }))}><MessageCircle size={18} />{view.replies > 0 && <span>{count(view.replies)}</span>}</button>
@@ -128,6 +135,7 @@ export function PostActions({ view }: { view: TwPostView }) {
                     <SheetItem icon={<Quote size={20} />} onClick={() => { closeSheet(); compose({ quoteOfId: id }); }}>引用</SheetItem>
                 </>))}><Repeat2 size={19} />{view.reposts + view.quotes > 0 && <span>{count(view.reposts + view.quotes)}</span>}</button>
             <button type="button" aria-label={`点赞，${view.likes} 个`} aria-pressed={view.liked} data-kind="like" onClick={stop(() => run(() => setLike(AS_USER, viewer.id, id, !view.liked)))}><Heart size={18} fill={view.liked ? "currentColor" : "none"} />{view.likes > 0 && <span>{count(view.likes)}</span>}</button>
+            <button type="button" aria-label={`浏览，${views} 次`} onClick={stop(() => toast(`${count(views)} 次浏览`))}><BarChart2 size={18} /><span>{count(views)}</span></button>
             <button type="button" aria-label="收藏" aria-pressed={view.bookmarked} onClick={stop(() => run(() => setBookmark(AS_USER, viewer.id, id, !view.bookmarked), view.bookmarked ? "已移出收藏" : "已收藏"))}><Bookmark size={18} fill={view.bookmarked ? "currentColor" : "none"} /></button>
         </div>
     );

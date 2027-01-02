@@ -33,6 +33,8 @@ import android.widget.TextView;
 public class PetService extends Service {
     static final String STOP = "com.weiguzhi.floatdevice.STOP_PET";
     static volatile boolean running = false;
+    // 拖到过的位置，换内容重新显示时不跳回原处
+    private static int lastX = -1, lastY = -1;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WindowManager windows;
@@ -148,8 +150,8 @@ public class PetService extends Service {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.TOP | Gravity.START;
-        params.x = dp(12);
-        params.y = dp(220);
+        params.x = lastX >= 0 ? lastX : dp(12);
+        params.y = lastY >= 0 ? lastY : dp(220);
         face.setOnTouchListener(new Drag());
         windows.addView(root, params);
     }
@@ -193,6 +195,8 @@ public class PetService extends Service {
                     if (moved && root != null) {
                         params.x = startX + Math.round(dx);
                         params.y = startY + Math.round(dy);
+                        lastX = Math.max(0, params.x);
+                        lastY = Math.max(0, params.y);
                         windows.updateViewLayout(root, params);
                     }
                     return true;

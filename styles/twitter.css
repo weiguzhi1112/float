@@ -467,3 +467,14 @@
 .tw-events small:last-child { -webkit-line-clamp: 2; }
 .tw-refresh { padding: 4px; font-size: calc(13px * var(--tw-scale)); }
 .tw-refresh button { min-height: 32px; }
+.tw-dm .tw-dm-find { display: flex; flex: none; align-items: center; gap: 6px; } .tw-dm .tw-dm-find input { flex: 1; min-width: 0; }
+.tw-dm .tw-dm-panel { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 8px; padding: 16px 12px 6px; }
+.tw-dm .tw-dm-panel > * { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: var(--tw-dim); cursor: pointer; }
+.tw-dm .tw-dm-panel i { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 16px; background: color-mix(in srgb, currentColor 10%, transparent); color: var(--c-text-title, var(--tw-text)); }
+.tw-dm .tw-dm-card { display: flex; align-items: center; gap: 10px; min-width: 140px; }
+.tw-dm .tw-dm-card small { display: block; font-size: 11px; opacity: .65; }
+.tw-dm-extra-input { width: 100%; padding: 10px 12px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 10px; background: transparent; color: inherit; font-size: 16px; }
+.tw-dm .tw-dm-quote { display: block; margin-bottom: 4px; padding-left: 8px; border-left: 2px solid currentColor; font-size: 12px; opacity: .65; }
+.tw-dm .tw-dm-quoting { display: flex; align-items: center; gap: 8px; padding: 0 16px 6px; font-size: 12px; color: var(--tw-dim); }
+.tw-dm .tw-dm-quoting span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tw-dm .tw-dm-quote-image { display: flex; align-items: center; gap: 3px; min-height: 28px; font-size: 11px; color: var(--tw-dim); }

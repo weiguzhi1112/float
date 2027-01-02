@@ -19,6 +19,8 @@ export function Composer({ options, onClose }: { options: ComposeOptions; onClos
     const [poll, setPoll] = useState<{ options: string[]; hours: number } | null>(null);
     const [links, setLinks] = useState({ replyToId: options.replyToId, quoteOfId: options.quoteOfId });
     const [busy, setBusy] = useState(false);
+    // 串推的第二条起，只支持文字
+    const [more, setMore] = useState<string[]>([]);
     const [ready, setReady] = useState(!options.draftId);
     const postId = useMemo(() => newTwitterId("p"), []);
     const area = useRef<HTMLTextAreaElement>(null);
@@ -32,7 +34,7 @@ export function Composer({ options, onClose }: { options: ComposeOptions; onClos
         void twitterDb.drafts.get(options.draftId).then(draft => {
             if (gone) return;
             if (draft) {
-                setAccountId(draft.accountId); setText(draft.text); setMedia(draft.media);
+                setAccountId(draft.accountId); setText(draft.text); setMedia(draft.media); setMore(draft.more ?? []);
                 setPoll(draft.pollOptions ? { options: draft.pollOptions, hours: draft.pollHours ?? 24 } : null);
                 setLinks({ replyToId: draft.replyToId, quoteOfId: draft.quoteOfId });
             }
@@ -48,7 +50,7 @@ export function Composer({ options, onClose }: { options: ComposeOptions; onClos
     }, [text, ready]);
 
     const hasVideo = media.some(m => m.kind === "video");
-    const dirty = Boolean(text.trim() || media.length || poll?.options.some(o => o.trim()));
+    const dirty = Boolean(text.trim() || more.some(t => t.trim()) || media.length || poll?.options.some(o => o.trim()));
     const pollOk = !poll || (text.trim() && poll.options.filter(o => o.trim()).length >= 2);
     const canPost = !busy && ready && Boolean(pollOk) && text.trim().length <= TW_TEXT_LIMIT && Boolean(text.trim() || media.length || links.quoteOfId);
 
@@ -75,7 +77,12 @@ export function Composer({ options, onClose }: { options: ComposeOptions; onClos
     async function publish() {
         if (!canPost) return;
         setBusy(true);
-        const ok = await run(() => createPost(AS_USER, { id: postId, accountId, text, media, poll: poll ?? undefined, ...links, draftId: options.draftId }), links.replyToId ? "回复已发布" : "推文已发布");
+        const rest = more.filter(t => t.trim());
+        const ok = await run(async () => {
+            let last = await createPost(AS_USER, { id: postId, accountId, text, media, poll: poll ?? undefined, ...links, draftId: options.draftId });
+            // 编号固定，中途失败后重试不会重复发
+            for (const [i, t] of rest.entries()) last = await createPost(AS_USER, { id: `${postId}_t${i}`, accountId, text: t, replyToId: last.id });
+        }, links.replyToId ? "回复已发布" : rest.length ? "串推已发布" : "推文已发布");
         setBusy(false);
         if (ok) {
             onClose();
@@ -84,7 +91,7 @@ export function Composer({ options, onClose }: { options: ComposeOptions; onClos
     }
     async function keepDraft() {
         closeSheet();
-        if (await run(() => saveDraft(AS_USER, { id: options.draftId, accountId, text, media, pollOptions: poll?.options, pollHours: poll?.hours, ...links }), "已存入草稿")) onClose();
+        if (await run(() => saveDraft(AS_USER, { id: options.draftId, accountId, text, media, pollOptions: poll?.options, pollHours: poll?.hours, more: more.filter(t => t.trim()), ...links }), "已存入草稿")) onClose();
     }
     function close() {
         if (busy) return;
@@ -117,6 +124,14 @@ export function Composer({ options, onClose }: { options: ComposeOptions; onClos
                     <textarea ref={area} value={text} maxLength={TW_TEXT_LIMIT} rows={3} onChange={e => setText(e.target.value)}
                         placeholder={links.replyToId ? "写下你的回复" : links.quoteOfId ? "说说你的看法" : poll ? "想问大家什么？" : account.kind === "couple" ? "记录你们的事" : "有什么新鲜事？"} />
                 </div>
+                {more.map((t, i) => (
+                    <div className="tw-composer-row" key={i}>
+                        <Avatar account={account} />
+                        <textarea value={t} autoFocus maxLength={TW_TEXT_LIMIT} rows={2} aria-label={`串推第 ${i + 2} 条`} placeholder="接着写" onChange={e => setMore(list => list.map((x, n) => n === i ? e.target.value : x))} />
+                        <button type="button" className="tw-icon-btn" aria-label={`删除第 ${i + 2} 条`} onClick={() => setMore(list => list.filter((_, n) => n !== i))}><X size={16} /></button>
+                    </div>
+                ))}
+                {!links.replyToId && text.trim() && more.length < 9 && <button type="button" className="tw-btn is-text" onClick={() => setMore(list => [...list, ""])}><Plus size={16} />加一条串推</button>}
                 {media.length > 0 && <div className="tw-compose-media">{media.map((m, i) => (
                     <figure key={i}><MediaView media={m} controls /><button type="button" aria-label="移除" onClick={() => setMedia(list => list.filter((_, n) => n !== i))}><X size={16} /></button></figure>
                 ))}</div>}

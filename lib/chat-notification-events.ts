@@ -11,7 +11,8 @@ export type ChatMessageNoticeDetail = {
 
 export function dispatchChatMessageNotice(detail: ChatMessageNoticeDetail): void {
   if (typeof window === "undefined") return;
-  const body = detail.body.trim();
+  // 结尾的 💬 是铺屏暗号，通知里也不显示
+  const body = detail.body.trim().replace(/(\S)[ \t]*💬$/u, "$1");
   if (!detail.sessionId || !body) return;
   window.dispatchEvent(new CustomEvent(CHAT_MESSAGE_NOTICE_EVENT, {
     detail: { ...detail, body },

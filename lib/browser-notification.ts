@@ -71,7 +71,7 @@ export function sendBrowserNotification(
     if (!document.hidden) return;
 
     const payload: NotificationOptions = {
-        body: options?.body,
+        body: options?.body?.replace(/(\S)[ \t]*💬\s*$/u, "$1"),
         icon: options?.icon || "/icon-192.png",
         tag: `ai-phone-${Date.now()}-${_notifCounter++}`,
     };

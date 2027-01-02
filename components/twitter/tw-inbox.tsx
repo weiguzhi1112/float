@@ -2,19 +2,22 @@
 
 import { AtSign, Heart, MessageCircle, Quote, Repeat2, UserRound } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, ChevronLeft, ImagePlus } from "lucide-react";
+import { ArrowUp, ArrowLeftRight, Camera, ChevronLeft, Copy, Gift, ImagePlus, MapPin, MoreHorizontal, Phone, Plus, Reply, Search, Trash2, Video, X } from "lucide-react";
 import { SessionCustomCSS } from "@/components/ui/session-custom-css";
 import { loadChatBackgroundUrl } from "@/lib/chat-background";
 import { buildBubbleCss } from "@/lib/chat-bubble-theme";
 import { getChatPrefs } from "@/lib/chat-prefs";
-import { loadChatSessions } from "@/lib/chat-storage";
+import { clearChatSessionMessages, loadChatMessages, loadChatSessions, pushChatMessage } from "@/lib/chat-storage";
+import { loadCharacters } from "@/lib/character-storage";
+import { startSmsCall } from "@/components/sms-call-host";
 import { chatBubbleCSS } from "@/lib/nine-patch";
 import "@/components/chat/chat-classic.css";
 import { twitterDb as db } from "@/lib/twitter-db";
 import { markRead, sendDm, thread } from "@/lib/twitter-dm";
 import { loadNotices } from "@/lib/twitter-notifications";
 import { TwitterError } from "@/lib/twitter-service";
-import { Empty, LoadError, PageHeader, Avatar, compressImage, shortTime, Skeleton, MediaView, Tabs, useLive, useTw } from "./tw-ui";
+import { Empty, LoadError, PageHeader, Avatar, compressImage, shortTime, Skeleton, MediaView, Tabs, useLive, useTw, SheetItem, ConfirmSheet } from "./tw-ui";
+import { RelationItems } from "./tw-post";
 
 const LABEL = { like: "赞了你的推文", repost: "转发了你的推文", reply: "回复了你", quote: "引用了你", mention: "提到了你", follow: "关注了你" };
 
@@ -78,11 +81,43 @@ export function MessagesPage({ root }: { root?: boolean }) {
     );
 }
 
+// 加号面板里要填内容的几项。发出去的是带前缀的文字，角色回复时能读到
+const EXTRAS = {
+    位置: { icon: MapPin, hint: "在哪里" },
+    转账: { icon: ArrowLeftRight, hint: "金额和备注，如 520 奶茶钱" },
+    红包: { icon: Gift, hint: "祝福语，如 恭喜发财" },
+} as const;
+type Extra = keyof typeof EXTRAS;
+
+function ExtraForm({ kind, onSend }: { kind: Extra; onSend: (text: string) => void }) {
+    const [value, setValue] = useState("");
+    return (
+        <div className="tw-confirm">
+            <h2>发{kind}</h2>
+            <input className="tw-dm-extra-input" autoFocus maxLength={60} placeholder={EXTRAS[kind].hint} aria-label={EXTRAS[kind].hint} value={value} onChange={e => setValue(e.target.value)} />
+            <button type="button" className="tw-btn" disabled={!value.trim()} onClick={() => onSend(`[${kind}] ${value.trim()}`)}>发送</button>
+        </div>
+    );
+}
+
+function DmText({ text }: { text: string }) {
+    // 引用回复：第一行是「谁：原话」
+    const quoted = /^「([^\n]+)」\n([\s\S]+)$/.exec(text);
+    if (quoted) return <><span className="tw-dm-quote">{quoted[1]}</span>{quoted[2]}</>;
+    const found = /^\[(位置|转账|红包|语音通话|视频通话)\] ([\s\S]+)$/.exec(text);
+    if (!found) return <>{text}</>;
+    const Icon = found[1] === "语音通话" ? Phone : found[1] === "视频通话" ? Video : EXTRAS[found[1] as Extra].icon;
+    return <span className="tw-dm-card"><Icon size={26} /><span>{found[2]}<small>{found[1]}</small></span></span>;
+}
+
 export function ChatPage({ id }: { id: string }) {
-    const { world, accounts, back, push, toast } = useTw();
+    const { world, accounts, back, push, toast, openSheet, closeSheet } = useTw();
     const me = accounts.user.id;
     const [text, setText] = useState("");
     const [failed, setFailed] = useState("");
+    const [find, setFind] = useState<string | null>(null);
+    const [panel, setPanel] = useState(false);
+    const [quote, setQuote] = useState("");
     const [wallpaper, setWallpaper] = useState<string | null>(null);
     const body = useRef<HTMLDivElement>(null);
     const { data, error, retry } = useLive(async () => {
@@ -103,14 +138,55 @@ export function ChatPage({ id }: { id: string }) {
         return () => { gone = true; };
     }, [session?.backgroundImage]);
 
-    const send = (image?: Blob) => sendDm(me, id, image ? "" : text, Date.now(), image).then(
-        () => { if (!image) setText(""); setFailed(""); },
+    const send = (image?: Blob) => sendDm(me, id, image ? "" : quote && text.trim() ? `「${quote}」\n${text.trim()}` : text, Date.now(), image).then(
+        () => { if (!image) { setText(""); setQuote(""); } setFailed(""); },
         e => setFailed(e instanceof TwitterError ? e.message : "发送失败，请重试"));
+    const sendExtra = (content: string) => { closeSheet(); setPanel(false); sendDm(me, id, content).then(() => setFailed(""), e => setFailed(e instanceof TwitterError ? e.message : "发送失败，请重试")); };
+    // 通话过程记在推特专用的会话号下，不进微信聊天室；挂断后在私信里留一条记录
+    const dial = (type: "voice" | "video") => {
+        const character = loadCharacters().find(c => c.id === characterId);
+        if (!character) { toast("只有角色账号可以通话"); return; }
+        const sid = `tw_call_${id}_${me}`, since = Date.now(), label = type === "video" ? "视频通话" : "语音通话";
+        setPanel(false);
+        // 把最近的私信带给通话里的角色
+        const recent = (data?.messages ?? []).slice(-12).map(m => `${m.fromId === me ? "对方" : "我"}：${m.text}`).join("\n");
+        if (recent) pushChatMessage({ sessionId: sid, role: "user", content: `[打电话前，我们在推特私信里聊到]\n${recent}` });
+        startSmsCall({
+            type, character,
+            session: { ...(session ?? { unreadCount: 0, isPinned: false, updatedAt: new Date().toISOString() }), id: sid, contactId: character.id },
+            onEnd: () => {
+                const end = loadChatMessages(sid).filter(m => m.mediaData?.callDuration && Date.parse(m.createdAt) >= since).at(-1);
+                void sendDm(me, id, `[${label}] ${end ? `通话时长 ${end.mediaData?.callDuration}` : "未接通"}`).catch(() => toast("通话记录没有保存"));
+            },
+        });
+    };
     async function pick(file?: File) {
         if (!file) return;
+        setPanel(false);
         try { await send((await compressImage(file)).blob); }
         catch { toast("无法读取这张图片"); }
     }
+
+    // 点一下文字气泡：复制或删除
+    const menu = (messageId: string, content: string, mine: boolean) => openSheet(
+        <>
+            <SheetItem icon={<Reply size={20} />} onClick={() => {
+                closeSheet();
+                // 引用一条引用消息时只取它自己说的那部分
+                const said = content.replace(/^「[^\n]+」\n/, "").replace(/\s+/g, " ");
+                setQuote(`${mine ? "我" : data?.other?.name ?? "对方"}：${said.length > 40 ? `${said.slice(0, 40)}…` : said}`);
+            }}>引用回复</SheetItem>
+            <SheetItem icon={<Copy size={20} />} onClick={() => { closeSheet(); navigator.clipboard.writeText(content).then(() => toast("已复制"), () => toast("复制失败")); }}>复制</SheetItem>
+            <SheetItem icon={<Trash2 size={20} />} danger onClick={() => { closeSheet(); void db.messages.delete(messageId).then(() => toast("已删除"), () => toast("删除失败")); }}>删除这条消息</SheetItem>
+        </>);
+
+    const clear = () => { clearChatSessionMessages(`tw_call_${id}_${me}`); void thread(me, id).then(list => db.messages.bulkDelete(list.map(m => m.id))).then(() => toast("聊天记录已清空"), () => toast("清空失败")); };
+    const more = () => data?.other && openSheet(
+        <>
+            <SheetItem icon={<Search size={20} />} onClick={() => { closeSheet(); setFind(""); }}>查找聊天记录</SheetItem>
+            <SheetItem danger icon={<Trash2 size={20} />} onClick={() => openSheet(<ConfirmSheet title="清空聊天记录？" text="这段私信的文字和图片会全部删除，无法恢复。" action="清空" onConfirm={clear} />)}>清空聊天记录</SheetItem>
+            <RelationItems target={data.other} />
+        </>);
 
     if (error) return <><PageHeader onBack={back} title="私信" /><LoadError retry={retry} /></>;
     if (!data) return <><PageHeader onBack={back} title="私信" /><Skeleton /></>;
@@ -132,12 +208,16 @@ export function ChatPage({ id }: { id: string }) {
                         <span className="chat-classic-avatar"><Avatar account={other} size={56} /></span>
                         <span className="chat-classic-name">{other.name}</span>
                     </span>
-                    <span />
+                    <button className="page-back-btn" type="button" onClick={more} aria-label="更多"><MoreHorizontal size={22} /></button>
                 </div>
             </header>
+            {find !== null && <div className="tw-list-new tw-dm-find">
+                <input autoFocus aria-label="查找聊天记录" placeholder="输入要找的文字" value={find} onChange={e => setFind(e.target.value)} />
+                <button type="button" className="tw-icon-btn" aria-label="关闭查找" onClick={() => setFind(null)}><X size={18} /></button>
+            </div>}
             <div className="page-body" data-ui="body" ref={body}>
-                {data.messages.map((m, i) => {
-                    const mine = m.fromId === me, prev = data.messages[i - 1], next = data.messages[i + 1];
+                {data.messages.filter(m => !find?.trim() || m.text.toLowerCase().includes(find.trim().toLowerCase())).map((m, i, shown) => {
+                    const mine = m.fromId === me, prev = shown[i - 1], next = shown[i + 1];
                     const gap = !prev || m.createdAt - prev.createdAt > 5 * 60_000;
                     const joined = !gap && prev.fromId === m.fromId;
                     const tail = !next || next.fromId !== m.fromId || next.createdAt - m.createdAt > 5 * 60_000;
@@ -149,7 +229,8 @@ export function ChatPage({ id }: { id: string }) {
                                 <div className={`chat-msg-content-wrap tw-dm-col${mine ? " is-mine" : ""}`}>
                                     {m.image
                                         ? <div className={`chat-bubble-role-${role} chat-bubble-media tw-dm-image`}><MediaView media={{ kind: "image", blob: m.image }} /></div>
-                                        : <div className={`chat-bubble-role-${role} rounded-md break-words`} data-ui={mine ? "bubble-user" : "bubble-bot"}>{m.text}</div>}
+                                        : <div className={`chat-bubble-role-${role} rounded-md break-words`} data-ui={mine ? "bubble-user" : "bubble-bot"} onClick={() => menu(m.id, m.text, mine)}><DmText text={m.text} /></div>}
+                                    {m.image && <button type="button" className="tw-dm-quote-image" onClick={() => setQuote(`${mine ? "我" : other.name}：[图片]`)}><Reply size={12} />引用</button>}
                                     {mine && !next && m.readAt ? <small>已读</small> : null}
                                 </div>
                             </div>
@@ -159,11 +240,12 @@ export function ChatPage({ id }: { id: string }) {
             </div>
             <div className="chat-input-bar" data-ui="input">
                 {failed && <p role="alert" className="tw-form-error">{failed}</p>}
+                {quote && <div className="tw-dm-quoting"><span>{quote}</span><button type="button" className="tw-icon-btn" aria-label="取消引用" onClick={() => setQuote("")}><X size={16} /></button></div>}
                 <div className="chat-classic-row">
-                    <label className="chat-classic-plus" aria-label="发图片"><ImagePlus size={22} strokeWidth={1.7} /><input type="file" accept="image/*" hidden onChange={e => { void pick(e.target.files?.[0]); e.target.value = ""; }} /></label>
+                    <button type="button" className="chat-classic-plus" aria-label="更多功能" aria-expanded={panel} onClick={() => setPanel(open => !open)}><Plus size={22} strokeWidth={1.7} /></button>
                     <div className="chat-classic-box">
                         <div className="chat-classic-line">
-                            <textarea className="chat-input-textarea" rows={1} aria-label="私信内容" placeholder="发私信" value={text} onChange={e => setText(e.target.value)}
+                            <textarea className="chat-input-textarea" rows={1} aria-label="私信内容" placeholder="发私信" value={text} onChange={e => setText(e.target.value)} onFocus={() => setPanel(false)}
                                 onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (text.trim()) void send(); } }} />
                             <div className="chat-input-actions">
                                 <button type="button" className="ui-bare-btn chat-classic-send" aria-label="发送" disabled={!text.trim()} onClick={() => void send()}><ArrowUp size={20} /></button>
@@ -171,6 +253,13 @@ export function ChatPage({ id }: { id: string }) {
                         </div>
                     </div>
                 </div>
+                {panel && <div className="tw-dm-panel">
+                    <label><i><ImagePlus size={26} /></i>相册<input type="file" accept="image/*" hidden onChange={e => { void pick(e.target.files?.[0]); e.target.value = ""; }} /></label>
+                    <label><i><Camera size={26} /></i>拍摄<input type="file" accept="image/*" capture="environment" hidden onChange={e => { void pick(e.target.files?.[0]); e.target.value = ""; }} /></label>
+                    {characterId && <button type="button" onClick={() => dial("voice")}><i><Phone size={26} /></i>语音通话</button>}
+                    {characterId && <button type="button" onClick={() => dial("video")}><i><Video size={26} /></i>视频通话</button>}
+                    {(Object.keys(EXTRAS) as Extra[]).map(kind => { const Icon = EXTRAS[kind].icon; return <button type="button" key={kind} onClick={() => openSheet(<ExtraForm kind={kind} onSend={sendExtra} />)}><i><Icon size={26} /></i>{kind}</button>; })}
+                </div>}
             </div>
         </div>
     );

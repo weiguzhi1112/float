@@ -7,7 +7,7 @@ import { VideoCallScreen } from "@/components/chat/video-call-screen";
 import type { Character } from "@/lib/character-types";
 import type { ChatSession } from "@/lib/chat-storage";
 
-type SmsCall = { type: "voice" | "video"; session: ChatSession; character: Character };
+type SmsCall = { type: "voice" | "video"; session: ChatSession; character: Character; onEnd?: () => void };
 const START = "sms-call-start";
 
 export function startSmsCall(call: SmsCall) {
@@ -33,6 +33,6 @@ export function SmsCallHost() {
     return (
         <Screen session={call.session} character={call.character} minimized={minimized}
             onMinimize={() => setMinimized(true)} onRestore={() => setMinimized(false)}
-            onEnd={() => setCall(null)} />
+            onEnd={() => { call.onEnd?.(); setCall(null); }} />
     );
 }
