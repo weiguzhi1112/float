@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import { hydrateKvDb, kvSet } from "@/lib/kv-db";
+import { BeautifyThemeBox } from "@/components/beautify-theme-box";
 import { BUBBLE_STORE, bubbleRule, loadBubbles, loadPresets, parseNinePatch, savePresets, type Box, type BubblePreset, type Bubble, type Bubbles, type Side } from "@/lib/nine-patch";
 
 const CSS = `
@@ -20,6 +21,7 @@ const EDGES = ["上", "右", "下", "左"];
 
 export function BeautifyApp({ onClose }: { onClose: () => void }) {
     const [all, setAll] = useState<Bubbles>({});
+    const [tab, setTab] = useState<"bubble" | "theme">("bubble");
     const [side, setSide] = useState<Side>("assistant");
     const [text, setText] = useState("今天想聊点什么？");
     const [tip, setTip] = useState("");
@@ -71,6 +73,10 @@ export function BeautifyApp({ onClose }: { onClose: () => void }) {
                 <b>美化室</b>
                 <span style={{ width: 54 }} />
             </div>
+            <div className="bt-row" style={{ padding: "0 16px 8px" }}>
+                {([["bubble", "气泡"], ["theme", "主题盒子"]] as const).map(([id, label]) => <button type="button" key={id} style={{ flex: 1 }} aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>)}
+            </div>
+            {tab === "theme" ? <BeautifyThemeBox /> : <>
             <div className="bt-stage">
                 <div className="bt-msg assistant">{text}</div>
                 <div className="bt-msg user">好</div>
@@ -110,6 +116,7 @@ export function BeautifyApp({ onClose }: { onClose: () => void }) {
                     {EDGES.map((n, i) => slider(`${n}固定`, b.slice[i], 0, (i % 2 ? b.w : b.h) - 1, v => setSlice(i, v)))}
                 </> : <p style={{ opacity: 0.6 }}>导入一张 .9.png 或点一个预设，就能在这里调整并预览。</p>}
             </div>
+            </>}
         </div>
     );
 }
