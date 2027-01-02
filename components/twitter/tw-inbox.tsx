@@ -2,7 +2,7 @@
 
 import { AtSign, Heart, MessageCircle, Quote, Repeat2, UserRound } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, ArrowLeftRight, Camera, Check, Undo2, ChevronLeft, Copy, Gift, ImagePlus, Heart, MapPin, MoreHorizontal, Phone, Plus, Reply, Search, Trash2, Video, X } from "lucide-react";
+import { ArrowUp, ArrowLeftRight, Camera, Check, Undo2, ChevronLeft, Copy, Gift, ImagePlus, MapPin, MoreHorizontal, Phone, Plus, Reply, Search, Trash2, Video, X } from "lucide-react";
 import { SessionCustomCSS } from "@/components/ui/session-custom-css";
 import { loadChatBackgroundUrl } from "@/lib/chat-background";
 import { buildBubbleCss } from "@/lib/chat-bubble-theme";

@@ -5,6 +5,7 @@ import { ArrowDownToLine, ArrowUpFromLine, CreditCard, Plus, Trash2, WalletCards
 
 import { ConfirmDialog } from "@/components/ui";
 import { PageShell } from "@/components/ui/page-shell";
+import { WalletInvest } from "@/components/chat/wallet-invest";
 import {
   adjustWalletCardAccount,
   createWalletCard,
@@ -370,6 +371,8 @@ export function WalletPanel({ onBack }: WalletPanelProps) {
             </div>
           </div>
         </section>
+
+        <WalletInvest />
 
         <section className="flex flex-col gap-3">
           <div className="flex items-center justify-between px-1">
