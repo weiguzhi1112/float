@@ -85,7 +85,7 @@ import { useKeyboardDismissAutoSend } from "@/components/chat/use-keyboard-dismi
 import { cancelBailoutKey } from "@/lib/push-bailout-client";
 import { PENDING_REPLY_PREFIX } from "@/lib/friend-request-engine";
 import type { UserIdentity } from "@/components/settings/user-identity";
-import { Bell, Phone, Menu, Search, UserX, Ellipsis, Volume2, MessageCircle, Plus, Smile, Sticker, MapPin, Video, AlertCircle, Blocks, Check, Trash2, User, ChevronLeft, ChevronRight, Clapperboard, Clock, Gift, Languages, Loader2, MoreHorizontal, X, Sun, Moon, Star, ChevronDown, SlidersHorizontal, AudioLines, Camera, Mic } from "lucide-react";
+import { Bell, Phone, Menu, Search, UserX, Ellipsis, Volume2, MessageCircle, Plus, Smile, Sticker, MapPin, Video, AlertCircle, Blocks, Check, Trash2, User, ChevronLeft, ChevronRight, Clapperboard, Clock, Gift, Languages, Loader2, MoreHorizontal, X, Sun, Moon, Star, ChevronDown, SlidersHorizontal, AudioLines, Camera, Mic, Sparkles, Heart, PartyPopper } from "lucide-react";
 import { setDebugChatState } from "@/lib/debug-store";
 import { BLOCK_TAG, getBlockState, setBlock } from "@/lib/chat-block";
 import { SessionCustomCSS } from "@/components/ui/session-custom-css";
@@ -992,9 +992,9 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
                         // 阻止默认行为，点菜单时输入框里的选区和键盘不会丢
                         return (
                             <div role="menu" aria-label="发送特效" onPointerDown={e => e.preventDefault()} style={{ position: "absolute", right: 6, bottom: "calc(100% + 8px)", zIndex: 30, width: 168, borderRadius: 18, overflow: "hidden", background: "rgba(40,40,44,.86)", backdropFilter: "blur(20px)", color: "#fff", boxShadow: "0 8px 28px #0005" }}>
-                                {([["echo", "💬", "文字铺屏"], ["fireworks", "🎆", "烟花"], ["hearts", "💗", "爱心"], ["confetti", "🎊", "礼花"]] as const)
+                                {([["echo", MessageCircle, "文字铺屏"], ["fireworks", Sparkles, "烟花"], ["hearts", Heart, "爱心"], ["confetti", PartyPopper, "礼花"]] as const)
                                     .filter(([effect]) => effect !== "echo" || canEcho)
-                                    .map(([effect, icon, label]) => <button type="button" role="menuitem" key={effect} onClick={() => send(effect)} style={{ display: "flex", gap: 10, width: "100%", border: 0, borderBottom: "1px solid #ffffff1f", background: "none", color: "inherit", padding: "11px 16px", fontSize: 15 }}><span>{icon}</span>{label}</button>)}
+                                    .map(([effect, Icon, label]) => <button type="button" role="menuitem" key={effect} onClick={() => send(effect)} style={{ display: "flex", gap: 10, width: "100%", border: 0, borderBottom: "1px solid #ffffff1f", background: "none", color: "inherit", alignItems: "center", padding: "11px 16px", fontSize: 15 }}><Icon size={18} />{label}</button>)}
                                 <button type="button" onClick={() => setFxOpen(false)} style={{ width: "100%", border: 0, background: "none", color: "#aaa", padding: "9px 0", fontSize: 13 }}>取消</button>
                             </div>
                         );
@@ -6360,7 +6360,8 @@ export function ChatRoom({ session, onBack, onDeleted }: ChatRoomProps) {
                             {showTime && (
                                 <div className="flex justify-center w-full">
                                     <span className="chat-sys-msg chat-time-label py-[2px] px-2 rounded select-none">
-                                        {formatChatUiTime(msg.createdAt)}
+                                        {/* 当天只有 HH:mm；iMessage 皮肤补上「今天」 */}
+                                        <span>{/^\d\d:\d\d$/.test(formatChatUiTime(msg.createdAt)) && <b className="chat-time-today">今天 </b>}{formatChatUiTime(msg.createdAt)}</span>
                                     </span>
                                 </div>
                             )}

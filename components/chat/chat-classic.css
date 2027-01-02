@@ -93,6 +93,7 @@
 .chat-classic .chat-classic-box { flex-direction: column; align-items: stretch; border-radius: 28px; padding: 0 14px; }
 .chat-classic-subject { height: 39px; display: flex; align-items: center; border-bottom: 1px solid rgba(128,128,134,.22); color: #aeaeb2; font-size: calc(15px*var(--app-text-scale,1)); user-select: none; }
 .chat-classic .chat-classic-box { position: relative; overflow: visible; }
+.chat-time-today { display: none; }
 .chat-classic-line { display: flex; align-items: flex-end; min-width: 0; }
 .chat-classic .chat-input-bar .chat-classic-box .chat-input-textarea { padding: 11px 6px 11px 0; font-size: calc(15px*var(--app-text-scale,1)); line-height: 22px; }
 .chat-classic .chat-input-bar .chat-classic-box .chat-input-actions { flex-direction: row-reverse; align-items: center; gap: 6px; padding: 0 0 6px; margin-right: -6px; }

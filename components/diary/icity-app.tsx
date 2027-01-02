@@ -57,17 +57,25 @@ export function ICityApp({ onBack }: { onBack: () => void }) {
     const [posts, setPosts] = useState(load);
     const [view, setView] = useState<View>("feed");
     const [openId, setOpenId] = useState("");
-    const [draft, setDraft] = useState("");
+    const [draft, setDraft] = useState(() => kvGet("icity-draft") || "");
     const [comment, setComment] = useState("");
     const [query, setQuery] = useState<string | null>(null);
     const [confirm, setConfirm] = useState(false);
-    const [form, setForm] = useState<{ title?: string; place?: string; photo?: string; secret?: boolean; sealed?: boolean }>({});
+    const [form, setForm] = useState<{ title?: string; place?: string; photo?: string; secret?: boolean; sealed?: boolean }>(() => { try { return JSON.parse(kvGet("icity-draft-form") || "{}"); } catch { return {}; } });
     const [note, setNote] = useState(false);
     const [me, setMe] = useState(() => kvGet("icity-avatar") || "");
     const [name, setName] = useState(() => kvGet("icity-name") || "me");
     const [nick, setNick] = useState(() => kvGet("icity-nick") || "");
     const [bio, setBio] = useState(() => kvGet("icity-bio") || "");
     const [cover, setCover] = useState(() => kvGet("icity-cover") || "");
+    const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+    const [picked, setPicked] = useState("");
+    // 正在编辑的日记；同时暂存没发出去的草稿
+    const [editing, setEditing] = useState<{ id: string; draft: string; form: typeof form } | null>(null);
+    const edit = (p: Post) => { setEditing({ id: p.id, draft, form }); setDraft(p.text); setForm({ title: p.title, place: p.place, photo: p.photo, secret: p.secret, sealed: p.sealed }); setView("write"); };
+    // 没发出去的草稿自动保存；编辑旧日记时不覆盖它
+    useEffect(() => { if (!editing) { kvSet("icity-draft", draft); kvSet("icity-draft-form", JSON.stringify(form)); } }, [draft, form, editing]);
+    const leaveWrite = () => { if (editing) { setDraft(editing.draft); setForm(editing.form); setEditing(null); setConfirm(false); setView("detail"); } else setView("feed"); };
 
     const save = (next: Post[]) => { setPosts(next); kvSet(KEY, JSON.stringify(next)); };
     const [marks, setMarks] = useState(marksOf);
@@ -158,7 +166,7 @@ export function ICityApp({ onBack }: { onBack: () => void }) {
                     {live.filter(p => `${p.title ?? ""}${p.text}`.includes(query ?? "")).map(card)}
                 </>}
                 {view === "write" && <div className="icy-write">
-                    <header>{face()}<input value={form.title ?? ""} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="标题 (可选)" /><button type="button" aria-label="关闭" onClick={() => setView("feed")}><X size={30} strokeWidth={1.5} /></button></header>
+                    <header>{face()}<input value={form.title ?? ""} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="标题 (可选)" /><button type="button" aria-label="关闭" onClick={leaveWrite}><X size={30} strokeWidth={1.5} /></button></header>
                     <textarea autoFocus value={draft} onChange={e => setDraft(e.target.value)} placeholder="写点什么吧" />
                     {form.photo && <img src={form.photo} alt="" onClick={() => setForm({ ...form, photo: undefined })} />}
                     {form.place !== undefined && <input value={form.place} onChange={e => setForm({ ...form, place: e.target.value })} placeholder="在哪里" />}
@@ -167,7 +175,7 @@ export function ICityApp({ onBack }: { onBack: () => void }) {
                         <button type="button" aria-label="地点" onClick={() => setForm({ ...form, place: form.place === undefined ? "" : undefined })}><MapPin size={26} /></button>
                         <button type="button" aria-label="封存" aria-pressed={!!form.sealed} onClick={() => setForm({ ...form, sealed: !form.sealed })}><Book size={26} /></button>
                         <button type="button" className="icy-lock" aria-pressed={!!form.secret} onClick={() => setForm({ ...form, secret: !form.secret })}><Lock size={16} />私密</button>
-                        <button type="button" className="icy-send" disabled={!draft.trim()} onClick={() => { save([{ ...form, id: String(Date.now()), text: draft.trim(), at: Date.now(), comments: [] }, ...load()]); setDraft(""); setForm({}); setView("feed"); }}><Send size={18} />发送</button>
+                        <button type="button" className="icy-send" disabled={!draft.trim()} onClick={() => { if (editing) { save(load().map(p => p.id === editing.id ? { ...p, ...form, text: draft.trim() } : p)); leaveWrite(); return; } save([{ ...form, id: String(Date.now()), text: draft.trim(), at: Date.now(), comments: [] }, ...load()]); setDraft(""); setForm({}); setView("feed"); }}><Send size={18} />{editing ? "保存" : "发送"}</button>
                     </footer>
                 </div>}
                 {view === "detail" && current && <div className="icy-detail">
@@ -185,6 +193,7 @@ export function ICityApp({ onBack }: { onBack: () => void }) {
                             <button type="button" onClick={() => { save(load().filter(p => p.id !== current.id)); setView("world"); }}>删除这条动态</button>
                         </nav>}
                         {confirm && !current.who && <nav>
+                            <button type="button" onClick={() => edit(current)}>编辑</button>
                             <button type="button" onClick={() => patch(current.id, x => ({ sealed: !x.sealed }))}>{current.sealed ? "取消封存" : "封存"}</button>
                             <button type="button" onClick={() => { save(load().filter(p => p.id !== current.id)); setView("feed"); }}>删除这篇</button>
                         </nav>}
@@ -224,9 +233,32 @@ export function ICityApp({ onBack }: { onBack: () => void }) {
                 </>}
                 {view === "sealed" && list(mine.filter(p => p.sealed), "没有封存的日记")}
                 {view === "replies" && list(mine.filter(p => p.comments.length), "还没有回复过")}
-                {view === "calendar" && [...new Set(live.map(p => new Date(p.at).toDateString()))].map(d => (
-                    <div key={d}><h2>{day(new Date(d).getTime())}</h2>{live.filter(p => new Date(p.at).toDateString() === d).map(card)}</div>
-                ))}
+                {view === "calendar" && (() => {
+                    const y = month.getFullYear(), m = month.getMonth();
+                    const written = new Set(live.map(p => new Date(p.at).toDateString()));
+                    const shown = live.filter(p => { const d = new Date(p.at); return picked ? d.toDateString() === picked : d.getFullYear() === y && d.getMonth() === m; });
+                    const turn = (step: number) => { setMonth(new Date(y, m + step, 1)); setPicked(""); };
+                    const inMonth = live.filter(p => { const d = new Date(p.at); return d.getFullYear() === y && d.getMonth() === m; });
+                    // 连续天数从今天往回数；今天还没写就从昨天算起
+                    const day = new Date(); let streak = 0;
+                    if (!written.has(day.toDateString())) day.setDate(day.getDate() - 1);
+                    while (written.has(day.toDateString())) { streak++; day.setDate(day.getDate() - 1); }
+                    return <>
+                        <div className="icy-cal">
+                            <p><button type="button" aria-label="上个月" onClick={() => turn(-1)}><ChevronLeft size={20} /></button><b>{y}年{m + 1}月</b><button type="button" aria-label="下个月" onClick={() => turn(1)}><ChevronRight size={20} /></button></p>
+                            <small className="icy-stats">本月 {inMonth.length} 篇 · {inMonth.reduce((n, p) => n + Array.from(p.text.replace(/\s/g, "")).length, 0)} 字 · 连续记录 {streak} 天</small>
+                            <div>
+                                {Array.from("日一二三四五六", w => <small key={w}>{w}</small>)}
+                                {Array.from({ length: new Date(y, m, 1).getDay() }, (_, n) => <span key={`gap${n}`} />)}
+                                {Array.from({ length: new Date(y, m + 1, 0).getDate() }, (_, n) => {
+                                    const key = new Date(y, m, n + 1).toDateString();
+                                    return <button type="button" key={key} data-written={written.has(key) || undefined} data-today={key === new Date().toDateString() || undefined} aria-pressed={picked === key} onClick={() => setPicked(picked === key ? "" : key)}>{n + 1}</button>;
+                                })}
+                            </div>
+                        </div>
+                        {list(shown, picked ? "这一天没有写日记" : "这个月还没有写日记")}
+                    </>;
+                })()}
                 {view === "months" && Object.entries(live.reduce<Record<string, number>>((m, p) => { const k = `${new Date(p.at).getFullYear()}年${new Date(p.at).getMonth() + 1}月`; m[k] = (m[k] || 0) + 1; return m; }, {})).map(([k, n]) => (
                     <div key={k} className="icy-row"><span>{k}</span><small>{n} 篇</small></div>
                 ))}
